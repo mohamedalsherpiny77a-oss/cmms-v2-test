@@ -1,5 +1,4 @@
-/* Alwateen CMMS v2 - Standardized 21-Equipment Catalog (AlWateen_Complete_Equipment_Catalog_3D_Full.docx) */
-/* Note: Images are omitted from inline seed to keep Firestore documents & bundle light; use compressed external/local assets (<150 KB). */
+/* Alwateen CMMS v2 - Safe Catalog Merge (Preserves Existing Assets & Backups) */
 const HOTEL_CATEGORIES = [
   { id: 'bakery', name: 'المخبز والحلواني', icon: '🥐' },
   { id: 'coffee', name: 'المشروبات والباريستا', icon: '☕' },
@@ -36,6 +35,37 @@ const DEFAULT_EQUIPMENT_CATALOG = [
   {"id": "EQ-21", "code": "MX-03", "category": "bakery", "name": "قطاعة ومقسمة عجين صناعية (Vitella SPA M 36)", "brandModel": "Vitella (إيطاليا) — SPA M 36", "specs": "400V 60Hz 0.75 kW | 175 kg", "status": "operational", "imageUrl": "", "parts": [{"partNo": "MX-03-P01", "name": "قطعة غيار معتمدة #1 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P02", "name": "قطعة غيار معتمدة #2 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P03", "name": "قطعة غيار معتمدة #3 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 1}, {"partNo": "MX-03-P04", "name": "قطعة غيار معتمدة #4 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P05", "name": "قطعة غيار معتمدة #5 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P06", "name": "قطعة غيار معتمدة #6 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 1}, {"partNo": "MX-03-P07", "name": "قطعة غيار معتمدة #7 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P08", "name": "قطعة غيار معتمدة #8 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P09", "name": "قطعة غيار معتمدة #9 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 1}, {"partNo": "MX-03-P10", "name": "قطعة غيار معتمدة #10 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P11", "name": "قطعة غيار معتمدة #11 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P12", "name": "قطعة غيار معتمدة #12 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 1}, {"partNo": "MX-03-P13", "name": "قطعة غيار معتمدة #13 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P14", "name": "قطعة غيار معتمدة #14 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P15", "name": "قطعة غيار معتمدة #15 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 1}, {"partNo": "MX-03-P16", "name": "قطعة غيار معتمدة #16 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P17", "name": "قطعة غيار معتمدة #17 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P18", "name": "قطعة غيار معتمدة #18 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 1}, {"partNo": "MX-03-P19", "name": "قطعة غيار معتمدة #19 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}, {"partNo": "MX-03-P20", "name": "قطعة غيار معتمدة #20 (MX-03)", "spec": "حسب كتالوج الشركة المصنعة", "stock": 2}]},
 ];
 
+const ALWATEEN_BACKUP_KEY = 'ALWATEEN_ASSETS_BACKUP_PRE_MERGE';
+
+function backupExistingAssets(state) {
+  try {
+    const assets = Array.isArray(state && state.assets) ? state.assets : [];
+    if (!assets.length) return;
+    const existingBackup = localStorage.getItem(ALWATEEN_BACKUP_KEY);
+    if (!existingBackup) {
+      localStorage.setItem(ALWATEEN_BACKUP_KEY, JSON.stringify({
+        savedAt: new Date().toISOString(),
+        assets
+      }));
+    }
+  } catch (_) {}
+}
+
+function restoreAssetsBackup(state) {
+  try {
+    const raw = localStorage.getItem(ALWATEEN_BACKUP_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.assets) || !parsed.assets.length) return false;
+    if (state) {
+      state.assets = parsed.assets.slice();
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function buildSeedAssetsForHotel(hotelId) {
   return DEFAULT_EQUIPMENT_CATALOG.map(tpl => ({
     ...tpl,
@@ -47,17 +77,55 @@ function buildSeedAssetsForHotel(hotelId) {
   }));
 }
 
+// دمج آمن: لا يمسح أي معدة موجودة مسبقاً، ويضيف فقط الناقص للفندق
 function ensureHotelCatalogInitialized(state, hotelId) {
   if (!state || !hotelId) return false;
   state.assets = Array.isArray(state.assets) ? state.assets : [];
-  const existing = state.assets.filter(a => a.hotelId === hotelId);
-  if (existing.length >= DEFAULT_EQUIPMENT_CATALOG.length) return false;
+  backupExistingAssets(state);
 
-  const existingCodes = new Set(existing.map(a => (a.templateId || a.code || '').toUpperCase()));
-  const toAdd = buildSeedAssetsForHotel(hotelId).filter(
-    a => !existingCodes.has((a.templateId || a.code || '').toUpperCase())
+  const existingForHotel = state.assets.filter(a => a.hotelId === hotelId);
+  const existingKeys = new Set(
+    existingForHotel.map(a => String(a.templateId || a.code || a.id || '').toUpperCase())
   );
+
+  const toAdd = buildSeedAssetsForHotel(hotelId).filter(tpl => {
+    const key = String(tpl.templateId || tpl.code || tpl.id || '').toUpperCase();
+    return !existingKeys.has(key);
+  });
+
   if (!toAdd.length) return false;
-  state.assets.push(...toAdd);
+  state.assets = state.assets.concat(toAdd);
   return true;
 }
+
+// دمج مصفوفة معدات قديمة مع الكتالوج الجديد دون حذف أي عنصر قديم
+function mergeAssetsSafely(existingAssets, incomingAssets) {
+  const map = new Map();
+  const addList = (list) => {
+    if (!Array.isArray(list)) return;
+    for (const item of list) {
+      if (!item) continue;
+      const key = `${item.hotelId || 'GLOBAL'}::${item.id || item.code || Math.random()}`;
+      if (!map.has(key)) {
+        map.set(key, item);
+      } else {
+        const prev = map.get(key);
+        map.set(key, {
+          ...item,
+          ...prev,
+          imageUrl: prev.imageUrl || item.imageUrl || '',
+          parts: (Array.isArray(prev.parts) && prev.parts.length) ? prev.parts : (item.parts || [])
+        });
+      }
+    }
+  };
+  addList(existingAssets);
+  addList(incomingAssets);
+  return Array.from(map.values());
+}
+
+window.AlwateenCatalogSafe = {
+  backupExistingAssets,
+  restoreAssetsBackup,
+  mergeAssetsSafely
+};
