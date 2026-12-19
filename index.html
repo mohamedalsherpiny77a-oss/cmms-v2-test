@@ -16,14 +16,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 </head>
 <body>
-  <!-- TOPBAR -->
   <header id="app-topbar" class="topbar hidden">
     <div class="topbar-inner">
       <div class="brand-cluster">
         <div class="logo-box">و</div>
         <div>
           <div class="topbar-company-hero" data-i18n="companyName">شركة الوتين للصيانة</div>
-          <div id="topbar-hotel-name" style="font-size:0.78rem;color:var(--text-muted);font-weight:700;"></div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="topbar-hotel-name" style="font-size:0.78rem;color:var(--text-muted);font-weight:700;"></span>
+            <span id="topbar-role-badge" class="badge badge-operational" style="padding:2px 8px;font-size:0.7rem;"></span>
+          </div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -39,14 +41,13 @@
             <div id="bell-dropdown-list"></div>
           </div>
         </div>
-        <button type="button" class="btn btn-outline btn-sm" onclick="exportHotelExcel()" data-i18n="exportExcel">تصدير Excel</button>
+        <button id="btn-export-excel" type="button" class="btn btn-outline btn-sm" onclick="exportHotelExcel()" data-i18n="exportExcel">تصدير Excel</button>
         <button type="button" class="btn btn-red btn-sm" onclick="handleLogout()" data-i18n="logout">خروج</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- LOGIN VIEW -->
     <section id="view-app-login" style="max-width: 520px; margin: 28px auto;">
       <div class="card">
         <div style="text-align:center;margin-bottom:18px;">
@@ -67,21 +68,19 @@
         </div>
         <div style="margin-bottom:12px;">
           <label for="app-hotel-code-input" data-i18n="hotelCode">كود الفندق:</label>
-          <input type="text" id="app-hotel-code-input" value="HTL-01" placeholder="مثال: HTL-01" style="text-align:center;font-weight:800;">
+          <input type="text" id="app-hotel-code-input" placeholder="مثال: HTL-01" style="text-align:center;font-weight:800;">
         </div>
         <div style="margin-bottom:16px;">
           <label for="app-hotel-pin-input" data-i18n="hotelPin">الرقم السري (PIN):</label>
           <div class="pw-wrap">
-            <input type="password" id="app-hotel-pin-input" value="1234" placeholder="••••" style="text-align:center;letter-spacing:6px;">
+            <input type="password" id="app-hotel-pin-input" placeholder="••••" style="text-align:center;letter-spacing:6px;">
             <button type="button" class="pw-toggle" onclick="togglePasswordVisibility('app-hotel-pin-input', this)">👁</button>
           </div>
         </div>
         <button type="button" class="btn btn-emerald btn-block" onclick="handleHotelLogin()" data-i18n="loginBtn">تسجيل الدخول</button>
-        <p style="text-align:center;font-size:0.78rem;color:var(--text-muted);margin-top:10px;">بيانات التجربة الافتراضية: الكود <strong>HTL-01</strong> | الرقم السري <strong>1234</strong></p>
       </div>
     </section>
 
-    <!-- SECTIONS VIEW -->
     <section id="view-sections" class="hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
         <h2 data-i18n="sectionsTitle">أقسام الفندق</h2>
@@ -89,7 +88,6 @@
       <div id="sections-grid" class="big-cat-grid"></div>
     </section>
 
-    <!-- ASSETS LIST VIEW -->
     <section id="view-assets" class="hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:10px;">
@@ -103,14 +101,12 @@
       <div id="assets-grid" class="grid-3"></div>
     </section>
 
-    <!-- ASSET DETAIL VIEW -->
     <section id="view-asset-detail" class="hidden">
       <button type="button" class="btn btn-outline btn-sm" style="margin-bottom:12px;" onclick="activeAssetId=null;renderActiveView();">⬅ رجوع</button>
       <div id="asset-detail-content"></div>
     </section>
   </main>
 
-  <!-- MODAL: QR -->
   <div id="modal-qr" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-qr')">
     <div class="modal-box" style="text-align:center;">
       <h3 id="qr-modal-title" style="margin-bottom:10px;"></h3>
@@ -123,7 +119,6 @@
     </div>
   </div>
 
-  <!-- MODAL: FAULT REPORT -->
   <div id="modal-fault" class="modal-backdrop" onclick="if(event.target===this)closeModal('modal-fault')">
     <div class="modal-box">
       <h3 style="margin-bottom:12px;">🚨 إرسال بلاغ عطل / طلب صيانة</h3>
