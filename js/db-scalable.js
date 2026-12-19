@@ -1,11 +1,18 @@
-/* Alwateen CMMS v2 - Scalable Firestore + LocalStorage Hybrid Engine */
+/* Alwateen CMMS v2 - Scalable Firestore + Anonymous Auth + LocalStorage Hybrid Engine */
 let firestoreDb = null;
+let firestoreAuth = null;
 
 function initScalableFirestore() {
   if (typeof firebase === 'undefined') return null;
   try {
     const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(APP_CONFIG.defaultFirebaseConfig);
     firestoreDb = app.firestore();
+    if (typeof app.auth === 'function') {
+      firestoreAuth = app.auth();
+      firestoreAuth.signInAnonymously().catch((err) => {
+        console.warn('Anonymous auth notice:', err?.code || err);
+      });
+    }
     if (typeof firestoreDb.enablePersistence === 'function') {
       firestoreDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
     }
@@ -21,11 +28,16 @@ function loadLocalState() {
     const raw = localStorage.getItem(APP_CONFIG.storageKey);
     if (raw) return JSON.parse(raw);
   } catch (e) {}
-  // Default demo hotel with 21 auto-initialized assets
   const demoHotelId = 'HTL-01';
   const state = {
     hotels: [
-      { id: demoHotelId, code: 'HTL-01', name: 'فندق الوتين التجريبي (مكة)', pin: '1234', createdAt: new Date().toISOString() }
+      {
+        id: demoHotelId,
+        code: 'HTL-01',
+        name: 'فندق الوتين التجريبي (مكة)',
+        pin: '1234',
+        createdAt: new Date().toISOString()
+      }
     ],
     assets: createStandard21AssetsForHotel(demoHotelId),
     requests: []

@@ -1,9 +1,52 @@
-/* Alwateen CMMS v2 - Full Application Controller */
+/* Alwateen CMMS v2 - Role-Isolated Application Controller */
 let appState = loadLocalState();
 let currentSession = null;
 let selectedLoginRole = 'tech';
 let activeCategory = null;
 let activeAssetId = null;
+
+const ROLE_PERMISSIONS = {
+  guest: {
+    label: 'الزائر (QR)',
+    canChangeStatus: false,
+    canManageParts: false,
+    canCloseRequests: false,
+    canExportExcel: false,
+    canPrintReport: false,
+    canReportFault: true
+  },
+  tech: {
+    label: 'الفني',
+    canChangeStatus: true,
+    canManageParts: false,
+    canCloseRequests: false,
+    canExportExcel: false,
+    canPrintReport: true,
+    canReportFault: true
+  },
+  engineer: {
+    label: 'المهندس / المشرف',
+    canChangeStatus: true,
+    canManageParts: true,
+    canCloseRequests: true,
+    canExportExcel: true,
+    canPrintReport: true,
+    canReportFault: true
+  },
+  hotel: {
+    label: 'إدارة الفندق',
+    canChangeStatus: false,
+    canManageParts: false,
+    canCloseRequests: true,
+    canExportExcel: true,
+    canPrintReport: true,
+    canReportFault: true
+  }
+};
+
+function getRolePerms(role) {
+  return ROLE_PERMISSIONS[role] || ROLE_PERMISSIONS.guest;
+}
 
 function showToast(msg, isError = false) {
   const el = document.getElementById('toast-box');
@@ -26,13 +69,13 @@ function closeModal(id) {
 
 function saveSession(sess) {
   currentSession = sess;
-  if (sess) localStorage.setItem(APP_CONFIG.sessionKey, JSON.stringify(sess));
-  else localStorage.removeItem(APP_CONFIG.sessionKey);
+  if (sess) sessionStorage.setItem(APP_CONFIG.sessionKey, JSON.stringify(sess));
+  else sessionStorage.removeItem(APP_CONFIG.sessionKey);
 }
 
 function restoreSession() {
   try {
-    const raw = localStorage.getItem(APP_CONFIG.sessionKey);
+    const raw = sessionStorage.getItem(APP_CONFIG.sessionKey);
     if (raw) currentSession = JSON.parse(raw);
   } catch (e) {}
 }
@@ -55,10 +98,16 @@ async function handleHotelLogin() {
   const ok = await verifySecretMatch(pin, hotel.pin);
   if (!ok) return showToast('الرقم السري غير صحيح', true);
 
-  saveSession({ role: selectedLoginRole, hotelId: hotel.id, hotelName: hotel.name, hotelCode: hotel.code });
+  saveSession({
+    role: selectedLoginRole,
+    hotelId: hotel.id,
+    hotelName: hotel.name,
+    hotelCode: hotel.code,
+    loginAt: new Date().toISOString()
+  });
   activeCategory = null;
   activeAssetId = null;
-  showToast('تم تسجيل الدخول بنجاح');
+  showToast(`تم الدخول بصلاحية: ${getRolePerms(selectedLoginRole).label}`);
   renderActiveView();
 }
 
@@ -78,11 +127,19 @@ function showView(viewId) {
   if (topbar) topbar.classList.toggle('hidden', viewId === 'view-app-login');
 }
 
+function applyRoleUiGuards() {
+  const perms = getRolePerms(currentSession?.role);
+  const excelBtn = document.getElementById('btn-export-excel');
+  if (excelBtn) excelBtn.classList.toggle('hidden', !perms.canExportExcel);
+
+  const roleBadge = document.getElementById('topbar-role-badge');
+  if (roleBadge) roleBadge.textContent = perms.label;
+}
+
 function renderActiveView() {
   if (typeof document === 'undefined') return;
-  // Admin page
-  if (document.getElementById('admin-hotels-list')) {
-    renderAdminDashboard();
+  if (document.getElementById('admin-auth-gate')) {
+    renderAdminPage();
     return;
   }
 
@@ -92,8 +149,8 @@ function renderActiveView() {
   }
 
   const hotelBadge = document.getElementById('topbar-hotel-name');
-  if (hotelBadge) hotelBadge.textContent = currentSession.hotelName || currentSession.hotelCode;
-
+  if (hotelBadge) hotelBadge.textContent = `${currentSession.hotelName || currentSession.hotelCode}`;
+  applyRoleUiGuards();
   updateBellBadge();
 
   if (activeAssetId) {
@@ -195,6 +252,7 @@ function renderAssetDetail(assetId) {
   const asset = appState.assets.find(a => a.id === assetId);
   const box = document.getElementById('asset-detail-content');
   if (!asset || !box) return;
+  const perms = getRolePerms(currentSession?.role);
 
   const partsHtml = (asset.parts || []).map(p => {
     const imgSrc = sanitizeImageUrl(p.image) || generatePartMockupDataUrl(p.name, p.partNumber);
@@ -204,7 +262,10 @@ function renderAssetDetail(assetId) {
         <div>
           <div style="font-weight:800;font-size:0.9rem;">${escapeHtml(p.name)}</div>
           <div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(p.partNumber || '')} • ${escapeHtml(p.specs || '')}</div>
-          <div style="font-size:0.8rem;color:#34d399;font-weight:700;margin-top:4px;">الرصيد: ${p.stock ?? 0}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+            <span style="font-size:0.8rem;color:#34d399;font-weight:700;">الرصيد: ${p.stock ?? 0}</span>
+            ${perms.canManageParts ? `<button class="btn btn-outline btn-sm" onclick="consumePartStock('${escapeHtml(asset.id)}','${escapeHtml(p.id)}')">خصم 1</button>` : ''}
+          </div>
         </div>
       </div>
     `;
@@ -219,6 +280,14 @@ function renderAssetDetail(assetId) {
     </div>
   `).join('') || '<p style="color:var(--text-muted);font-size:0.86rem;">لا توجد سجلات صيانة مسجلة بعد.</p>';
 
+  const statusControls = perms.canChangeStatus ? `
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-emerald btn-sm" onclick="updateAssetStatus('${escapeHtml(asset.id)}','operational')">تعيين: تعمل</button>
+      <button class="btn btn-amber btn-sm" onclick="updateAssetStatus('${escapeHtml(asset.id)}','maintenance')">تعيين: تحت الصيانة</button>
+      <button class="btn btn-red btn-sm" onclick="updateAssetStatus('${escapeHtml(asset.id)}','broken')">تعيين: متوقفة</button>
+    </div>
+  ` : `<div style="margin-top:12px;font-size:0.82rem;color:var(--text-muted);">🔒 وضع العرض/البلاغ فقط حسب صلاحية (${escapeHtml(perms.label)}).</div>`;
+
   box.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
@@ -229,16 +298,12 @@ function renderAssetDetail(assetId) {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           ${getStatusBadge(asset.status)}
-          <button class="btn btn-amber btn-sm" onclick="openFaultModal('${escapeHtml(asset.id)}')">${t('reportFault')}</button>
+          ${perms.canReportFault ? `<button class="btn btn-amber btn-sm" onclick="openFaultModal('${escapeHtml(asset.id)}')">${t('reportFault')}</button>` : ''}
           <button class="btn btn-outline btn-sm" onclick="showAssetQrModal('${escapeHtml(asset.id)}')">طباعة QR</button>
-          <button class="btn btn-outline btn-sm" onclick="printAssetReport('${escapeHtml(asset.id)}')">${t('printReport')}</button>
+          ${perms.canPrintReport ? `<button class="btn btn-outline btn-sm" onclick="printAssetReport('${escapeHtml(asset.id)}')">${t('printReport')}</button>` : ''}
         </div>
       </div>
-      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-emerald btn-sm" onclick="updateAssetStatus('${escapeHtml(asset.id)}','operational')">تعيين: تعمل</button>
-        <button class="btn btn-amber btn-sm" onclick="updateAssetStatus('${escapeHtml(asset.id)}','maintenance')">تعيين: تحت الصيانة</button>
-        <button class="btn btn-red btn-sm" onclick="updateAssetStatus('${escapeHtml(asset.id)}','broken')">تعيين: متوقفة</button>
-      </div>
+      ${statusControls}
     </div>
 
     <div class="card" style="margin-bottom:16px;">
@@ -253,7 +318,30 @@ function renderAssetDetail(assetId) {
   `;
 }
 
+function consumePartStock(assetId, partId) {
+  const perms = getRolePerms(currentSession?.role);
+  if (!perms.canManageParts) return showToast('غير مسموح لهذا الدور بخصم المخزون', true);
+  const asset = appState.assets.find(a => a.id === assetId);
+  if (!asset) return;
+  const part = (asset.parts || []).find(p => p.id === partId);
+  if (!part || (part.stock ?? 0) <= 0) return showToast('الرصيد غير كافٍ', true);
+
+  part.stock -= 1;
+  asset.logs = asset.logs || [];
+  asset.logs.push({
+    date: new Date().toLocaleString('ar-SA'),
+    note: `خصم 1 من قطعة الغيار: ${part.name} (المتبقي: ${part.stock})`,
+    by: perms.label
+  });
+  saveLocalState(appState);
+  syncAssetToCloud(asset.hotelId, asset);
+  showToast('تم خصم القطعة وتحديث السجل');
+  renderActiveView();
+}
+
 function updateAssetStatus(assetId, newStatus) {
+  const perms = getRolePerms(currentSession?.role);
+  if (!perms.canChangeStatus) return showToast('غير مسموح لهذا الدور بتغيير حالة المعدة', true);
   const asset = appState.assets.find(a => a.id === assetId);
   if (!asset) return;
   asset.status = newStatus;
@@ -261,7 +349,7 @@ function updateAssetStatus(assetId, newStatus) {
   asset.logs.push({
     date: new Date().toLocaleString('ar-SA'),
     note: `تغيير حالة المعدة إلى: ${newStatus === 'operational' ? 'تعمل' : newStatus === 'maintenance' ? 'تحت الصيانة' : 'متوقفة'}`,
-    by: currentSession?.role || 'tech'
+    by: perms.label
   });
   saveLocalState(appState);
   syncAssetToCloud(asset.hotelId, asset);
@@ -282,6 +370,7 @@ function submitFaultReport() {
 
   const asset = appState.assets.find(a => a.id === assetId);
   if (!asset) return;
+  const perms = getRolePerms(currentSession?.role);
 
   const req = {
     id: 'REQ-' + Date.now(),
@@ -289,13 +378,14 @@ function submitFaultReport() {
     assetId: asset.id,
     assetName: asset.name,
     note,
+    by: perms.label,
     date: new Date().toLocaleString('ar-SA'),
     status: 'open'
   };
   appState.requests.push(req);
   asset.status = 'maintenance';
   asset.logs = asset.logs || [];
-  asset.logs.push({ date: req.date, note: 'بلاغ عطل: ' + note, by: currentSession?.role || 'guest' });
+  asset.logs.push({ date: req.date, note: 'بلاغ عطل: ' + note, by: perms.label });
 
   saveLocalState(appState);
   syncRequestToCloud(asset.hotelId, req);
@@ -305,15 +395,38 @@ function submitFaultReport() {
   renderActiveView();
 }
 
+function closeFaultRequest(reqId) {
+  const perms = getRolePerms(currentSession?.role);
+  const isSuper = !!getAdminSession();
+  if (!isSuper && !perms.canCloseRequests) return showToast('غير مسموح بإغلاق البلاغ', true);
+  const req = appState.requests.find(r => r.id === reqId);
+  if (!req) return;
+  req.status = 'closed';
+  req.closedAt = new Date().toLocaleString('ar-SA');
+  saveLocalState(appState);
+  syncRequestToCloud(req.hotelId, req);
+  showToast('تم إغلاق البلاغ');
+  renderActiveView();
+}
+
 function updateBellBadge() {
   const badge = document.getElementById('bell-badge');
   const listEl = document.getElementById('bell-dropdown-list');
   if (!badge || !listEl || !currentSession) return;
+  const perms = getRolePerms(currentSession.role);
   const openReqs = appState.requests.filter(r => r.hotelId === currentSession.hotelId && r.status === 'open');
   badge.textContent = openReqs.length;
   badge.classList.toggle('hidden', openReqs.length === 0);
   listEl.innerHTML = openReqs.length
-    ? openReqs.map(r => `<div class="list-item"><div><strong>${escapeHtml(r.assetName)}</strong><div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(r.note)}</div></div></div>`).join('')
+    ? openReqs.map(r => `
+      <div class="list-item">
+        <div>
+          <strong>${escapeHtml(r.assetName)}</strong>
+          <div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(r.note)}</div>
+        </div>
+        ${perms.canCloseRequests ? `<button class="btn btn-emerald btn-sm" onclick="closeFaultRequest('${escapeHtml(r.id)}')">إغلاق</button>` : ''}
+      </div>
+    `).join('')
     : '<p style="font-size:0.82rem;color:var(--text-muted);text-align:center;">لا توجد بلاغات مفتوحة</p>';
 }
 
@@ -325,7 +438,7 @@ function toggleBellDropdown() {
 function showAssetQrModal(assetId) {
   const asset = appState.assets.find(a => a.id === assetId);
   if (!asset) return;
-  const url = `${APP_CONFIG.defaultBaseUrl}/index.html?hotel=${encodeURIComponent(asset.hotelId)}&asset=${encodeURIComponent(asset.id)}`;
+  const url = `${APP_CONFIG.defaultBaseUrl}/index.html?hotel=${encodeURIComponent(asset.hotelId)}&asset=${encodeURIComponent(asset.id)}&mode=guest`;
   document.getElementById('qr-modal-title').textContent = `${asset.code} - ${asset.name}`;
   document.getElementById('qr-modal-url').textContent = url;
   renderQrInto(document.getElementById('qr-canvas-box'), url, 190);
@@ -333,6 +446,8 @@ function showAssetQrModal(assetId) {
 }
 
 function printAssetReport(assetId) {
+  const perms = getRolePerms(currentSession?.role);
+  if (!perms.canPrintReport) return showToast('غير مسموح لهذا الدور بطباعة التقرير', true);
   const asset = appState.assets.find(a => a.id === assetId);
   const area = document.getElementById('printable-report-area');
   if (!asset || !area) return;
@@ -352,6 +467,8 @@ function printAssetReport(assetId) {
 }
 
 function exportHotelExcel() {
+  const perms = getRolePerms(currentSession?.role);
+  if (!perms.canExportExcel) return showToast('غير مسموح لهذا الدور بتصدير Excel', true);
   if (typeof XLSX === 'undefined' || !currentSession) return showToast('مكتبة Excel غير محمّلة', true);
   const rows = getHotelAssets(currentSession.hotelId).map(a => ({
     الكود: a.code, المعدة: a.name, القسم: inferAssetCategory(a), الموديل: a.model, الحالة: a.status, القطع: (a.parts || []).length
@@ -362,29 +479,106 @@ function exportHotelExcel() {
   XLSX.writeFile(wb, `${currentSession.hotelCode || 'hotel'}_assets.xlsx`);
 }
 
-/* ==================== ADMIN DASHBOARD ==================== */
+/* ==================== SUPER ADMIN AUTH & DASHBOARD ==================== */
+function getAdminSession() {
+  try {
+    const raw = sessionStorage.getItem(APP_CONFIG.adminSessionKey);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+async function handleAdminLogin() {
+  const email = (document.getElementById('admin-email-input')?.value || '').trim().toLowerCase();
+  const pass = (document.getElementById('admin-pass-input')?.value || '').trim();
+  if (!email || !pass) return showToast('أدخل البريد وكلمة المرور', true);
+
+  const expectedEmail = (APP_CONFIG.superAdmin?.email || '').toLowerCase();
+  const expectedHash = APP_CONFIG.superAdmin?.passwordHash || '';
+  const isPassOk = await verifySecretMatch(pass, expectedHash);
+  if (email !== expectedEmail || !isPassOk) {
+    return showToast('بيانات دخول إدارة الشركة غير صحيحة', true);
+  }
+
+  sessionStorage.setItem(APP_CONFIG.adminSessionKey, JSON.stringify({
+    email, role: 'super_admin', loginAt: new Date().toISOString()
+  }));
+  showToast('تم تسجيل دخول إدارة شركة الوتين');
+  renderAdminPage();
+}
+
+function handleAdminLogout() {
+  sessionStorage.removeItem(APP_CONFIG.adminSessionKey);
+  renderAdminPage();
+}
+
+function renderAdminPage() {
+  const gate = document.getElementById('admin-auth-gate');
+  const panel = document.getElementById('admin-panel-content');
+  const adminSess = getAdminSession();
+  if (!gate || !panel) return;
+
+  if (!adminSess) {
+    gate.classList.remove('hidden');
+    panel.classList.add('hidden');
+    return;
+  }
+  gate.classList.add('hidden');
+  panel.classList.remove('hidden');
+  renderAdminDashboard();
+}
+
 function renderAdminDashboard() {
   const listEl = document.getElementById('admin-hotels-list');
+  const reqsEl = document.getElementById('admin-requests-list');
   const statsHotels = document.getElementById('stat-hotels-count');
   const statsAssets = document.getElementById('stat-assets-count');
   const statsReqs = document.getElementById('stat-reqs-count');
+
+  const openReqs = appState.requests.filter(r => r.status === 'open');
   if (statsHotels) statsHotels.textContent = appState.hotels.length;
   if (statsAssets) statsAssets.textContent = appState.assets.length;
-  if (statsReqs) statsReqs.textContent = appState.requests.filter(r => r.status === 'open').length;
+  if (statsReqs) statsReqs.textContent = openReqs.length;
 
-  if (!listEl) return;
-  listEl.innerHTML = appState.hotels.map(h => {
-    const count = appState.assets.filter(a => a.hotelId === h.id).length;
-    return `
+  if (listEl) {
+    listEl.innerHTML = appState.hotels.map(h => {
+      const count = appState.assets.filter(a => a.hotelId === h.id).length;
+      return `
+        <div class="list-item">
+          <div>
+            <strong>🏨 ${escapeHtml(h.name)}</strong>
+            <div style="font-size:0.8rem;color:var(--text-muted);">الكود: ${escapeHtml(h.code)} | المعدات: ${count}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-outline btn-sm" onclick="adminResetHotelPin('${escapeHtml(h.id)}')">تغيير PIN</button>
+            <button class="btn btn-red btn-sm" onclick="adminDeleteHotel('${escapeHtml(h.id)}')">حذف</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  if (reqsEl) {
+    reqsEl.innerHTML = openReqs.length ? openReqs.map(r => `
       <div class="list-item">
         <div>
-          <strong>🏨 ${escapeHtml(h.name)}</strong>
-          <div style="font-size:0.8rem;color:var(--text-muted);">الكود: ${escapeHtml(h.code)} | المعدات: ${count}</div>
+          <strong>${escapeHtml(r.hotelId)} — ${escapeHtml(r.assetName)}</strong>
+          <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(r.note)} (${escapeHtml(r.by || 'زائر')})</div>
         </div>
-        <button class="btn btn-red btn-sm" onclick="adminDeleteHotel('${escapeHtml(h.id)}')">حذف</button>
+        <button class="btn btn-emerald btn-sm" onclick="closeFaultRequest('${escapeHtml(r.id)}')">إغلاق البلاغ</button>
       </div>
-    `;
-  }).join('');
+    `).join('') : '<p style="color:var(--text-muted);font-size:0.86rem;">لا توجد بلاغات مفتوحة حالياً.</p>';
+  }
+}
+
+async function adminResetHotelPin(hotelId) {
+  const hotel = appState.hotels.find(h => h.id === hotelId);
+  if (!hotel) return;
+  const nextPin = prompt(`أدخل الرقم السري الجديد للفندق (${hotel.code}):`);
+  if (!nextPin || nextPin.trim().length < 4) return showToast('الرقم السري يجب أن يكون 4 خانات على الأقل', true);
+  hotel.pin = await hashSecretAsync(nextPin.trim());
+  saveLocalState(appState);
+  await syncHotelToCloud(hotel);
+  showToast('تم تحديث PIN الفندق');
 }
 
 async function adminAddHotel() {
@@ -400,7 +594,6 @@ async function adminAddHotel() {
   const hotel = { id, code, name, pin: hashedPin, createdAt: new Date().toISOString() };
   appState.hotels.push(hotel);
 
-  // Auto-initialize 21 commercial machines
   const newAssets = createStandard21AssetsForHotel(id);
   appState.assets.push(...newAssets);
 
@@ -431,14 +624,20 @@ window.addEventListener('DOMContentLoaded', () => {
   restoreSession();
   applyTranslations();
 
-  // Direct QR deep-link support
   const params = new URLSearchParams(window.location.search);
   const qrAssetId = params.get('asset');
   const qrHotelId = params.get('hotel');
-  if (qrHotelId && qrAssetId && !document.getElementById('admin-hotels-list')) {
+  const qrMode = params.get('mode');
+  if (qrHotelId && qrAssetId && !document.getElementById('admin-auth-gate')) {
     const h = appState.hotels.find(x => x.id === qrHotelId);
     if (h) {
-      currentSession = { role: 'guest', hotelId: h.id, hotelName: h.name, hotelCode: h.code };
+      currentSession = {
+        role: qrMode === 'guest' ? 'guest' : 'guest',
+        hotelId: h.id,
+        hotelName: h.name,
+        hotelCode: h.code,
+        isQrGuest: true
+      };
       activeAssetId = qrAssetId;
     }
   }
