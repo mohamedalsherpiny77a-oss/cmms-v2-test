@@ -1,55 +1,67 @@
-/**
- * AlWateen Maintenance Company - CMMS v2 (cmms-v2-test)
- * File: firebase-init.js
- */
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, query, where, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyAMSgGfT978500cFGDMcG-Hs43sHP48JTo",
-  authDomain: "alwateen-cmms-v2.firebaseapp.com",
-  projectId: "alwateen-cmms-v2",
-  storageBucket: "alwateen-cmms-v2.firebasestorage.app",
-  messagingSenderId: "292576778753",
-  appId: "1:292576778753:web:3a4f822496151466747e00",
-  measurementId: "G-VD0JHD09NW"
+const CMMS_STORAGE_KEY = 'MULTI_HOTEL_CMMS_V7_STATE';
+const CMMS_SESSION_KEY = 'MULTI_HOTEL_CMMS_PERSISTENT_SESSION_V1';
+const CMMS_DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCJwSELe8ml2eRH9kmRT3zox0Iny4eFsWo",
+  authDomain: "maintenance-and-monitoring.firebaseapp.com",
+  projectId: "maintenance-and-monitoring",
+  storageBucket: "maintenance-and-monitoring.firebasestorage.app",
+  messagingSenderId: "508607987056",
+  appId: "1:508607987056:web:c8d3c581d519a1dff923b5",
+  measurementId: "G-FB78E8254D"
 };
 
-export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+function initCmmsFirebase() {
+  if (typeof firebase === 'undefined') return null;
+  const appName = 'alwateen_cmms_v2_test';
+  let app = null;
+  try { app = firebase.app(appName); } catch (e) { app = firebase.initializeApp(CMMS_DEFAULT_FIREBASE_CONFIG, appName); }
+  const db = app.firestore();
+  if (typeof db.enablePersistence === 'function') db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  const auth = app.auth();
+  if (!auth.currentUser) auth.signInAnonymously().catch(() => {});
+  return { app, db, auth };
+}
 
-export {
-  collection, doc, getDocs, getDoc, setDoc, addDoc,
-  updateDoc, deleteDoc, query, where, limit, serverTimestamp
+function cmmsToast(msg, isError = false) {
+  let el = document.getElementById('cmms-toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'cmms-toast';
+    el.className = 'toast hidden';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.background = isError ? '#ef4444' : '#10b981';
+  el.classList.remove('hidden');
+  clearTimeout(window._cmmsToastTimer);
+  window._cmmsToastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+window.AlwateenFirebase = {
+  _ctx: null,
+  init() { this._ctx = initCmmsFirebase(); return this._ctx; },
+  async ensureSignedIn() {
+    const ctx = this.init();
+    if (!ctx || !ctx.auth) return null;
+    if (ctx.auth.currentUser) return ctx.auth.currentUser;
+    try { const cred = await ctx.auth.signInAnonymously(); return cred.user; } catch (e) { return null; }
+  },
+  async saveAsset(hotelId, asset) {
+    const ctx = this.init();
+    if (!ctx || !ctx.db || !hotelId || !asset || !asset.id) return;
+    try {
+      await ctx.db.collection('hotels').doc(hotelId).collection('assets').doc(asset.id).set(asset, { merge: true });
+    } catch (e) {}
+  },
+  subscribeActiveHotel(hotelId, handlers = {}, limit = 100) {
+    const ctx = this.init();
+    if (!ctx || !ctx.db || !hotelId) return () => {};
+    try {
+      return ctx.db.collection('hotels').doc(hotelId).collection('assets').limit(limit).onSnapshot((snap) => {
+        const items = [];
+        snap.forEach((doc) => items.push(doc.data()));
+        if (handlers.onAssetsUpdate && items.length) handlers.onAssetsUpdate(items);
+      }, () => {});
+    } catch (e) { return () => {}; }
+  }
 };
-
-export async function ensureAuth() {
-  return new Promise((resolve) => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      unsub();
-      if (user) {
-        resolve(user);
-      } else {
-        try {
-          const cred = await signInAnonymously(auth);
-          resolve(cred.user);
-        } catch (err) {
-          console.error("Auth error:", err);
-          resolve(null);
-        }
-      }
-    });
-  });
-}
-
-export async function fetchHotelAssets(hotelId, maxResults = 100) {
-  const q = query(
-    collection(db, "assets"),
-    where("hotelId", "==", hotelId),
-    limit(maxResults)
-  );
-  const snap = await getDocs(q);
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}

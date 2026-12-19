@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أقسام المعدات | شركة الوتين للصيانة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="company-hero-title">شركة الوتين للصيانة</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="lang-btn" onclick="setCmmsLanguage('ar')">عربي</button>
+        <button class="lang-btn" onclick="setCmmsLanguage('en')">EN</button>
+        <button class="lang-btn" onclick="setCmmsLanguage('ur')">اردو</button>
+        <a class="btn btn-outline btn-sm" href="index.html">الدخول</a>
+        <a class="btn btn-outline btn-sm" href="portal.html">الأقسام</a>
+        <a class="btn btn-outline btn-sm" href="qr.html">QR</a>
+        <a class="btn btn-outline btn-sm" href="report-print.html">التقرير</a>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+<div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+  <div><h1 id="page-title">🗂️ أقسام المعدات</h1><div id="hotel-meta" style="color:var(--text-muted);"></div></div>
+  <a class="btn btn-primary btn-sm" href="portal.html">فتح البوابة الكاملة</a>
+</div>
+<div id="sections-grid" class="grid-3"></div>
+</main>
+  <footer class="app-footer">
+    جميع الحقوق محفوظة ل<a href="admin.html" style="color:#38bdf8;text-decoration:none;font-weight:700;">إدارة</a> الوتين للصيانة
+  </footer>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="i18n.js"></script>
+  <script src="media-compress.js"></script>
+  <script src="notifications.js"></script>
+  <script src="catalog-data.js"></script>
+  <script src="state-store.js"></script>
+  <script src="ui-shared.js"></script>
+  <script>
+setCmmsLanguage(localStorage.getItem(CMMS_LANG_KEY) || 'ar');
+const hotels = loadCmmsHotels();
+const hotelId = new URLSearchParams(location.search).get('hotel') || hotels[0].id;
+const h = hotels.find(x => x.id === hotelId) || hotels[0];
+document.getElementById('page-title').textContent = `🗂️ أقسام المعدات — ${h.name}`;
+document.getElementById('hotel-meta').textContent = `${h.city} • ${h.assets.length} معدة`;
+document.getElementById('sections-grid').innerHTML = h.categories.map(cat => {
+  const c = h.assets.filter(a => a.category === cat).length;
+  return `<a href="portal.html?hotel=${encodeURIComponent(h.id)}" class="card" style="text-align:center;text-decoration:none;color:inherit;"><div style="font-size:2rem;">${AlwateenUI.getCategoryIcon(cat)}</div><div style="font-weight:900;">${cat}</div><div class="badge badge-operational" style="margin-top:6px;">${c} معدة</div></a>`;
+}).join('');
+</script>
+</body>
+</html>

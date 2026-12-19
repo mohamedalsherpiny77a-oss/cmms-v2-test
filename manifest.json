@@ -1,0 +1,12 @@
+{
+  "name": "شركة الوتين للصيانة | CMMS",
+  "short_name": "الوتين CMMS",
+  "description": "نظام إدارة صيانة معدات المطابخ والمغاسل للفنادق",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#0ea5e9",
+  "orientation": "portrait-primary",
+  "lang": "ar",
+  "dir": "rtl"
+}

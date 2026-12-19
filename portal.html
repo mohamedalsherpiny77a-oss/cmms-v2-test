@@ -3,83 +3,91 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal - AlWateen CMMS v2</title>
+  <title>بوابة الأقسام | شركة الوتين للصيانة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="theme.css" />
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="index.html">
-      <span data-i18n="brand">شركة الوتين للصيانة</span>
-      <span class="badge">Portal</span>
-    </a>
-    <div class="row">
-      <div id="langSwitcher"></div>
-      <a href="index.html" class="btn btn-secondary btn-sm" data-i18n="backHome">الرئيسية</a>
+    <div class="topbar-inner">
+      <div class="company-hero-title">شركة الوتين للصيانة</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="lang-btn" onclick="setCmmsLanguage('ar')">عربي</button>
+        <button class="lang-btn" onclick="setCmmsLanguage('en')">EN</button>
+        <button class="lang-btn" onclick="setCmmsLanguage('ur')">اردو</button>
+        <a class="btn btn-outline btn-sm" href="index.html">الدخول</a>
+        <a class="btn btn-outline btn-sm" href="portal.html">الأقسام</a>
+        <a class="btn btn-outline btn-sm" href="qr.html">QR</a>
+        <a class="btn btn-outline btn-sm" href="report-print.html">التقرير</a>
+      </div>
     </div>
   </header>
-
   <main class="container">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+  <h1 id="portal-hotel-title">🗂️ أقسام المعدات داخل الفندق</h1>
+  <select id="portal-hotel-select" style="max-width:280px;" onchange="renderSections()"></select>
+</div>
+<div id="sections-grid" class="big-cat-grid"></div>
+<div id="section-assets-box" class="hidden" style="margin-top:20px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <h2 id="active-section-title"></h2>
+    <button class="btn btn-outline btn-sm" onclick="document.getElementById('section-assets-box').classList.add('hidden')">إغلاق</button>
+  </div>
+  <div id="section-assets-grid" class="grid-3"></div>
+</div>
+</main>
+  <footer class="app-footer">
+    جميع الحقوق محفوظة ل<a href="admin.html" style="color:#38bdf8;text-decoration:none;font-weight:700;">إدارة</a> الوتين للصيانة
+  </footer>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="i18n.js"></script>
+  <script src="media-compress.js"></script>
+  <script src="notifications.js"></script>
+  <script src="catalog-data.js"></script>
+  <script src="state-store.js"></script>
+  <script src="ui-shared.js"></script>
+  <script>
+setCmmsLanguage(localStorage.getItem(CMMS_LANG_KEY) || 'ar');
+initCmmsFirebase();
+const hotels = loadCmmsHotels();
+const sel = document.getElementById('portal-hotel-select');
+sel.innerHTML = hotels.map(h => `<option value="${h.id}">${h.name} (${h.hotelCode})</option>`).join('');
+const qHotel = new URLSearchParams(location.search).get('hotel');
+if (qHotel && hotels.some(h => h.id === qHotel)) sel.value = qHotel;
+function getActiveHotel() { return hotels.find(x => x.id === sel.value) || hotels[0]; }
+function renderSections() {
+  const h = getActiveHotel();
+  const assets = Array.isArray(h.assets) && h.assets.length ? h.assets : buildHotelAssetsFromCatalog(h.id, h.hotelCode);
+  document.getElementById('portal-hotel-title').textContent = `🗂️ أقسام المعدات — ${h.name} (${assets.length} معدة)`;
+  document.getElementById('sections-grid').innerHTML = h.categories.map(cat => {
+    const count = assets.filter(a => a.category === cat).length;
+    return `<div class="big-cat-card" onclick="openSection('${cat.replace(/'/g, "\'")}')"><div style="font-size:2rem;">${AlwateenUI.getCategoryIcon(cat)}</div><div style="font-weight:900;margin-top:8px;">${cat}</div><div class="badge badge-operational" style="margin-top:6px;">${count} معدة</div></div>`;
+  }).join('');
+  document.getElementById('section-assets-box').classList.add('hidden');
+}
+function openSection(cat) {
+  const h = getActiveHotel();
+  const assets = (Array.isArray(h.assets) && h.assets.length ? h.assets : buildHotelAssetsFromCatalog(h.id, h.hotelCode)).filter(a => a.category === cat);
+  const box = document.getElementById('section-assets-box');
+  box.classList.remove('hidden');
+  document.getElementById('active-section-title').textContent = `${cat} (${assets.length})`;
+  document.getElementById('section-assets-grid').innerHTML = assets.map(a => `
     <div class="card">
-      <div class="row" style="justify-content:space-between;">
-        <h2 data-i18n="equipmentCatalog">كتالوج المعدات</h2>
-        <span class="badge" id="countBadge">0</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span style="font-weight:800;color:#38bdf8;">${a.code}</span>
+        <span class="badge badge-operational">${a.partsCount || 0} قطعة غيار</span>
       </div>
-      <div class="mt-1">
-        <input id="searchInput" type="text" data-i18n-placeholder="searchPlaceholder" placeholder="ابحث باسم المعدة أو الكود (مثال: MX-01)..." />
-      </div>
+      <div style="font-weight:900;font-size:1.05rem;">${a.name}</div>
+      <div style="color:#94a3b8;font-size:0.85rem;margin-bottom:10px;">${a.model}</div>
+      <a class="btn btn-primary btn-sm btn-block" href="qr.html?hotel=${encodeURIComponent(h.id)}&asset=${encodeURIComponent(a.code)}">فتح بطاقة المعدة / QR</a>
     </div>
-
-    <div id="equipmentGrid" class="grid"></div>
-  </main>
-
-  <script type="module">
-    import { EQUIPMENT_CATALOG, getSparePartsByAssetId } from "./catalog-data.js";
-    import { applyTranslations, mountLangSwitcher, getLang } from "./i18n.js";
-
-    applyTranslations();
-    mountLangSwitcher();
-
-    const grid = document.getElementById("equipmentGrid");
-    const countBadge = document.getElementById("countBadge");
-    const searchInput = document.getElementById("searchInput");
-
-    function render(list) {
-      const lang = getLang();
-      countBadge.textContent = `${list.length} / ${EQUIPMENT_CATALOG.length}`;
-      grid.innerHTML = list.map(eq => {
-        const partsCount = getSparePartsByAssetId(eq.id).length;
-        const title = lang === "en" ? eq.nameEn : eq.nameAr;
-        const dept = lang === "en" ? eq.department : eq.departmentAr;
-        return `
-          <div class="card">
-            <div class="row" style="justify-content:space-between;">
-              <strong>${eq.id}</strong>
-              <span class="badge">${partsCount} قطعة</span>
-            </div>
-            <h3 class="mt-1">${title}</h3>
-            <p class="muted mt-1">${dept} • ${eq.brand}</p>
-            <div class="row mt-2">
-              <a class="btn btn-sm" href="qr.html?asset=${eq.id}&role=tech">عرض QR</a>
-              <a class="btn btn-secondary btn-sm" href="report-print.html?asset=${eq.id}">تقرير</a>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    searchInput.addEventListener("input", () => {
-      const q = searchInput.value.trim().toLowerCase();
-      if (!q) return render(EQUIPMENT_CATALOG);
-      render(EQUIPMENT_CATALOG.filter(eq =>
-        eq.id.toLowerCase().includes(q) ||
-        eq.nameAr.toLowerCase().includes(q) ||
-        eq.nameEn.toLowerCase().includes(q) ||
-        eq.department.toLowerCase().includes(q) ||
-        eq.departmentAr.toLowerCase().includes(q)
-      ));
-    });
-
-    render(EQUIPMENT_CATALOG);
-  </script>
+  `).join('');
+}
+renderSections();
+</script>
 </body>
 </html>

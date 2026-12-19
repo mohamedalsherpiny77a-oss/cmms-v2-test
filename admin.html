@@ -3,690 +3,88 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin - AlWateen CMMS v2</title>
+  <title>إدارة الشركة | شركة الوتين للصيانة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="theme.css" />
-  <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-2: #0f172a;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --success: #10b981;
-      --danger: #ef4444;
-      --warning: #f59e0b;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    /* Top Navbar */
-    .topbar {
-      background: rgba(15, 23, 42, 0.95);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 1.15rem;
-      font-weight: 700;
-    }
-    .brand-badge {
-      background: var(--primary);
-      color: #fff;
-      font-size: 0.72rem;
-      padding: 3px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-    .nav-links {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-    .nav-btn, select.lang-select {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 8px 14px;
-      border-radius: 10px;
-      text-decoration: none;
-      font-size: 0.9rem;
-      cursor: pointer;
-      transition: 0.2s;
-    }
-    .nav-btn:hover, select.lang-select:hover {
-      border-color: var(--primary);
-      background: #273549;
-    }
-    /* Layout */
-    .container {
-      max-width: 1150px;
-      margin: 24px auto;
-      padding: 0 16px 40px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-    /* Stats Cards */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-    }
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .stat-label { color: var(--muted); font-size: 0.88rem; }
-    .stat-value { font-size: 1.7rem; font-weight: 700; color: #fff; }
-    /* Main Card */
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-    }
-    .card-header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .card-title {
-      margin: 0;
-      font-size: 1.15rem;
-      font-weight: 700;
-    }
-    .card-subtitle {
-      margin: 4px 0 0;
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    /* Forms */
-    .form-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-    }
-    input[type="text"], input[type="password"], select {
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 0.95rem;
-      outline: none;
-    }
-    input[type="text"]:focus, input[type="password"]:focus, select:focus {
-      border-color: var(--primary);
-    }
-    .flex-1 { flex: 1; min-width: 200px; }
-    /* Buttons */
-    .btn {
-      border: none;
-      border-radius: 10px;
-      padding: 10px 18px;
-      font-size: 0.92rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.2s;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
-    .btn-danger:hover { background: var(--danger); color: #fff; }
-    .btn-sm { padding: 6px 12px; font-size: 0.84rem; border-radius: 8px; }
-    /* Tables */
-    .table-wrap { overflow-x: auto; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 560px;
-    }
-    th, td {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
-      text-align: start;
-      font-size: 0.92rem;
-    }
-    th {
-      color: var(--muted);
-      font-weight: 600;
-      background: rgba(15, 23, 42, 0.45);
-    }
-    tr:last-child td { border-bottom: none; }
-    .code-pill {
-      font-family: monospace;
-      background: rgba(59, 130, 246, 0.15);
-      color: #93c5fd;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 0.85rem;
-    }
-    /* Dept Chips */
-    .dept-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 12px;
-      margin-top: 14px;
-    }
-    .dept-card {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    .dept-name { font-weight: 600; font-size: 0.95rem; }
-    .dept-count { font-size: 0.8rem; color: var(--muted); }
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.7);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 999;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-      width: 100%;
-      max-width: 400px;
-    }
-    .modal h3 { margin: 0 0 8px; font-size: 1.1rem; }
-    .modal p { margin: 0 0 14px; font-size: 0.88rem; color: var(--muted); }
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 14px;
-    }
-    .error-msg {
-      color: #fca5a5;
-      font-size: 0.84rem;
-      margin-top: 8px;
-      display: none;
-    }
-    .empty-state {
-      text-align: center;
-      padding: 24px;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-  </style>
 </head>
 <body>
-
-  <!-- Top Navigation Bar -->
   <header class="topbar">
-    <div class="brand">
-      <span id="t_brand">شركة الوتين للصيانة</span>
-      <span class="brand-badge">Admin v2</span>
+    <div class="topbar-inner">
+      <div class="company-hero-title">شركة الوتين للصيانة</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="lang-btn" onclick="setCmmsLanguage('ar')">عربي</button>
+        <button class="lang-btn" onclick="setCmmsLanguage('en')">EN</button>
+        <button class="lang-btn" onclick="setCmmsLanguage('ur')">اردو</button>
+        <a class="btn btn-outline btn-sm" href="index.html">الدخول</a>
+        <a class="btn btn-outline btn-sm" href="portal.html">الأقسام</a>
+        <a class="btn btn-outline btn-sm" href="qr.html">QR</a>
+        <a class="btn btn-outline btn-sm" href="report-print.html">التقرير</a>
+      </div>
     </div>
-    <nav class="nav-links">
-      <a href="index.html" class="nav-btn" id="t_nav_home">الرئيسية</a>
-      <a href="portal.html" class="nav-btn" id="t_nav_portal">البوابة</a>
-      <a href="qr.html" class="nav-btn" id="t_nav_qr">QR</a>
-      <a href="report-print.html" class="nav-btn" id="t_nav_report">التقارير</a>
-      <select id="langSelect" class="lang-select" aria-label="Language">
-        <option value="ar">العربية</option>
-        <option value="en">English</option>
-        <option value="ur">اردو</option>
-      </select>
-    </nav>
   </header>
-
   <main class="container">
-
-    <!-- Overview Stats -->
-    <section class="stats-grid">
-      <div class="stat-card">
-        <span class="stat-label" id="t_stat_hotels">إجمالي الفنادق</span>
-        <span class="stat-value" id="statHotels">0</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label" id="t_stat_depts">إجمالي الأقسام</span>
-        <span class="stat-value" id="statDepts">0</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label" id="t_stat_catalog">المعدات في الكتالوج</span>
-        <span class="stat-value">21</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label" id="t_stat_parts">قطع الغيار</span>
-        <span class="stat-value">370+</span>
-      </div>
-    </section>
-
-    <!-- Add Hotel Card -->
-    <section class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title" id="t_add_hotel_title">إضافة فندق جديد</h2>
-          <p class="card-subtitle" id="t_add_hotel_sub">حفظ محلي تجريبي تمهيداً للربط السحابي مع Firebase</p>
-        </div>
-      </div>
-      <form id="addHotelForm" class="form-row">
-        <input type="text" id="hotelNameInput" class="flex-1" required placeholder="اسم الفندق (مثال: فندق مكة التجريبي)" />
-        <button type="submit" class="btn btn-success" id="t_btn_save">+ حفظ الفندق</button>
-      </form>
-    </section>
-
-    <!-- Hotels Table -->
-    <section class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title" id="t_hotels_list_title">قائمة الفنادق المسجلة</h2>
-          <p class="card-subtitle" id="t_hotels_list_sub">حذف أي فندق محمي برمز مرور الإدارة (2026)</p>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th id="t_th_id">المعرف</th>
-              <th id="t_th_name">اسم الفندق</th>
-              <th id="t_th_depts">عدد الأقسام</th>
-              <th id="t_th_action">إجراء</th>
-            </tr>
-          </thead>
-          <tbody id="hotelsTableBody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Departments Management per Hotel -->
-    <section class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title" id="t_dept_title">إدارة الأقسام داخل الفندق</h2>
-          <p class="card-subtitle" id="t_dept_sub">اختر الفندق لإضافة أو حذف أقسامه الداخلية (المطابخ، المغاسل، التبريد...)</p>
-        </div>
-        <select id="deptHotelSelect" aria-label="Select Hotel"></select>
-      </div>
-      <form id="addDeptForm" class="form-row">
-        <input type="text" id="deptNameInput" class="flex-1" required placeholder="اسم القسم (مثال: المطبخ الرئيسي)" />
-        <button type="submit" class="btn btn-primary" id="t_btn_add_dept">+ إضافة قسم</button>
-      </form>
-      <div id="deptListContainer" class="dept-grid"></div>
-    </section>
-
-  </main>
-
-  <!-- Passcode Modal for Protected Deletion -->
-  <div id="deleteModal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal">
-      <h3 id="t_modal_title">تأكيد الحذف</h3>
-      <p id="t_modal_desc">أدخل رمز مرور الإدارة لإتمام الحذف.</p>
-      <input type="password" id="passcodeInput" placeholder="••••" style="width:100%;" autocomplete="off" />
-      <div id="passcodeError" class="error-msg">رمز المرور غير صحيح.</div>
-      <div class="modal-actions">
-        <button type="button" class="btn nav-btn" id="cancelDeleteBtn">إلغاء</button>
-        <button type="button" class="btn btn-danger" id="confirmDeleteBtn">تأكيد الحذف</button>
-      </div>
-    </div>
+<div class="card" style="margin-bottom:16px;">
+  <h1 style="margin-bottom:10px;">👑 لوحة إدارة الشركة المركزية</h1>
+  <p style="color:#94a3b8;margin-bottom:14px;">عند إضافة أي فندق جديد يتم إنزاله تلقائياً بكتالوج الـ <strong>21 معدة</strong> الثابتة بنفس الشكل والأقسام.</p>
+  <div class="grid-4" style="margin-bottom:12px;">
+    <div><label>اسم الفندق</label><input id="new-hotel-name" placeholder="مثال: فندق أنوار المدينة" /></div>
+    <div><label>كود الفندق</label><input id="new-hotel-code" placeholder="مثال: HTL-03" /></div>
+    <div><label>المدينة</label><input id="new-hotel-city" value="مكة المكرمة" /></div>
+    <div><label>الرقم السري (4 أرقام)</label><input id="new-hotel-pin" value="1234" /></div>
   </div>
-
+  <button class="btn btn-emerald" onclick="addHotelAutoCatalog()">+ إضافة فندق (ينزل معه 21 معدة تلقائياً)</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--border-color);">
+    <input id="admin-delete-confirm" placeholder="اكتب 2026 لتأكيد حذف فندق" style="max-width:260px;" />
+    <button class="btn btn-red btn-sm" onclick="confirmDeleteTest()">اختبار حماية الحذف</button>
+  </div>
+</div>
+<div id="admin-hotels-list" class="grid-2"></div>
+</main>
+  <footer class="app-footer">
+    جميع الحقوق محفوظة ل<a href="admin.html" style="color:#38bdf8;text-decoration:none;font-weight:700;">إدارة</a> الوتين للصيانة
+  </footer>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="i18n.js"></script>
+  <script src="media-compress.js"></script>
+  <script src="notifications.js"></script>
+  <script src="catalog-data.js"></script>
+  <script src="state-store.js"></script>
+  <script src="ui-shared.js"></script>
   <script>
-    const ADMIN_PASSCODE = "2026";
-    const STORAGE_KEY = "alwateen_cmms_v2_local_hotels";
-
-    // Default seed data
-    const defaultHotels = [
-      {
-        id: "htl-01",
-        name: "فندق تجريبي - مكة",
-        departments: [
-          { id: "dpt-01", name: "المطبخ الرئيسي" },
-          { id: "dpt-02", name: "المغاسل التجارية" },
-          { id: "dpt-03", name: "غرف التبريد والتجميد" }
-        ]
-      }
-    ];
-
-    function loadHotels() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultHotels));
-          return JSON.parse(JSON.stringify(defaultHotels));
-        }
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : JSON.parse(JSON.stringify(defaultHotels));
-      } catch (e) {
-        return JSON.parse(JSON.stringify(defaultHotels));
-      }
-    }
-
-    function saveHotels(data) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    }
-
-    let hotels = loadHotels();
-    let pendingDelete = null; // { type: 'hotel'|'dept', hotelId, deptId }
-
-    // Elements
-    const statHotels = document.getElementById("statHotels");
-    const statDepts = document.getElementById("statDepts");
-    const hotelsTableBody = document.getElementById("hotelsTableBody");
-    const deptHotelSelect = document.getElementById("deptHotelSelect");
-    const deptListContainer = document.getElementById("deptListContainer");
-    const addHotelForm = document.getElementById("addHotelForm");
-    const hotelNameInput = document.getElementById("hotelNameInput");
-    const addDeptForm = document.getElementById("addDeptForm");
-    const deptNameInput = document.getElementById("deptNameInput");
-
-    const deleteModal = document.getElementById("deleteModal");
-    const passcodeInput = document.getElementById("passcodeInput");
-    const passcodeError = document.getElementById("passcodeError");
-    const cancelDeleteBtn = document.getElementById("cancelDeleteBtn");
-    const confirmDeleteBtn = document.getElementById("confirmDeleteBtn");
-    const langSelect = document.getElementById("langSelect");
-
-    // Simple built-in trilingual dictionary (works even without external module issues)
-    const I18N = {
-      ar: {
-        dir: "rtl",
-        brand: "شركة الوتين للصيانة",
-        home: "الرئيسية", portal: "البوابة", qr: "QR", report: "التقارير",
-        statHotels: "إجمالي الفنادق", statDepts: "إجمالي الأقسام",
-        statCatalog: "المعدات في الكتالوج", statParts: "قطع الغيار",
-        addHotelTitle: "إضافة فندق جديد",
-        addHotelSub: "حفظ محلي تجريبي تمهيداً للربط السحابي مع Firebase",
-        hotelPh: "اسم الفندق (مثال: فندق مكة التجريبي)",
-        btnSave: "+ حفظ الفندق",
-        listTitle: "قائمة الفنادق المسجلة",
-        listSub: "حذف أي فندق محمي برمز مرور الإدارة (2026)",
-        thId: "المعرف", thName: "اسم الفندق", thDepts: "عدد الأقسام", thAction: "إجراء",
-        deptTitle: "إدارة الأقسام داخل الفندق",
-        deptSub: "اختر الفندق لإضافة أو حذف أقسامه الداخلية (المطابخ، المغاسل، التبريد...)",
-        deptPh: "اسم القسم (مثال: المطبخ الرئيسي)",
-        btnAddDept: "+ إضافة قسم",
-        btnDelete: "حذف",
-        emptyHotels: "لا توجد فنادق مسجلة حالياً.",
-        emptyDepts: "لا توجد أقسام مضافة لهذا الفندق بعد.",
-        modalTitle: "تأكيد الحذف",
-        modalDesc: "أدخل رمز مرور الإدارة لإتمام الحذف.",
-        cancel: "إلغاء", confirm: "تأكيد الحذف",
-        wrongCode: "رمز المرور غير صحيح."
-      },
-      en: {
-        dir: "ltr",
-        brand: "AlWateen Maintenance",
-        home: "Home", portal: "Portal", qr: "QR", report: "Reports",
-        statHotels: "Total Hotels", statDepts: "Total Departments",
-        statCatalog: "Catalog Equipment", statParts: "Spare Parts",
-        addHotelTitle: "Add New Hotel",
-        addHotelSub: "Local preview storage prior to Firebase cloud sync",
-        hotelPh: "Hotel name (e.g., Makkah Test Hotel)",
-        btnSave: "+ Save Hotel",
-        listTitle: "Registered Hotels",
-        listSub: "Deleting any hotel requires the admin passcode (2026)",
-        thId: "ID", thName: "Hotel Name", thDepts: "Departments", thAction: "Action",
-        deptTitle: "Hotel Departments Management",
-        deptSub: "Select a hotel to add or remove internal departments (Kitchen, Laundry, Cooling...)",
-        deptPh: "Department name (e.g., Main Kitchen)",
-        btnAddDept: "+ Add Department",
-        btnDelete: "Delete",
-        emptyHotels: "No hotels registered yet.",
-        emptyDepts: "No departments added for this hotel yet.",
-        modalTitle: "Confirm Deletion",
-        modalDesc: "Enter the admin passcode to confirm deletion.",
-        cancel: "Cancel", confirm: "Confirm Delete",
-        wrongCode: "Incorrect passcode."
-      },
-      ur: {
-        dir: "rtl",
-        brand: "الوتین مینٹیننس",
-        home: "ہوم", portal: "پورٹل", qr: "QR", report: "رپورٹس",
-        statHotels: "کل ہوٹلز", statDepts: "کل شعبے",
-        statCatalog: "کیٹلاگ آلات", statParts: "اسپیئر پارٹس",
-        addHotelTitle: "نیا ہوٹل شامل کریں",
-        addHotelSub: "Firebase کلاؤڈ سے منسلک ہونے سے پہلے مقامی محفوظگی",
-        hotelPh: "ہوٹل کا نام (مثال: مکہ ٹیسٹ ہوٹل)",
-        btnSave: "+ ہوٹل محفوظ کریں",
-        listTitle: "رجسٹرڈ ہوٹلز کی فہرست",
-        listSub: "کسی بھی ہوٹل کو حذف کرنے کے لیے ایڈمن پاس کوڈ درکار ہے (2026)",
-        thId: "آئی ڈی", thName: "ہوٹل کا نام", thDepts: "شعبوں کی تعداد", thAction: "عمل",
-        deptTitle: "ہوٹل کے شعبوں کا انتظام",
-        deptSub: "شعبے شامل یا حذف کرنے کے لیے ہوٹل منتخب کریں",
-        deptPh: "شعبے کا نام (مثال: مین کچن)",
-        btnAddDept: "+ شعبہ شامل کریں",
-        btnDelete: "حذف",
-        emptyHotels: "ابھی تک کوئی ہوٹل رجسٹر نہیں ہوا۔",
-        emptyDepts: "اس ہوٹل کے لیے کوئی شعبہ شامل نہیں کیا گیا۔",
-        modalTitle: "حذف کی تصدیق",
-        modalDesc: "حذف مکمل کرنے کے لیے ایڈمن پاس کوڈ درج کریں۔",
-        cancel: "منسوخ", confirm: "حذف کریں",
-        wrongCode: "پاس کوڈ غلط ہے۔"
-      }
-    };
-
-    let currentLang = localStorage.getItem("alwateen_lang") || "ar";
-
-    function applyLang(lang) {
-      currentLang = I18N[lang] ? lang : "ar";
-      localStorage.setItem("alwateen_lang", currentLang);
-      langSelect.value = currentLang;
-      const t = I18N[currentLang];
-      document.documentElement.lang = currentLang;
-      document.documentElement.dir = t.dir;
-
-      document.getElementById("t_brand").textContent = t.brand;
-      document.getElementById("t_nav_home").textContent = t.home;
-      document.getElementById("t_nav_portal").textContent = t.portal;
-      document.getElementById("t_nav_qr").textContent = t.qr;
-      document.getElementById("t_nav_report").textContent = t.report;
-      document.getElementById("t_stat_hotels").textContent = t.statHotels;
-      document.getElementById("t_stat_depts").textContent = t.statDepts;
-      document.getElementById("t_stat_catalog").textContent = t.statCatalog;
-      document.getElementById("t_stat_parts").textContent = t.statParts;
-      document.getElementById("t_add_hotel_title").textContent = t.addHotelTitle;
-      document.getElementById("t_add_hotel_sub").textContent = t.addHotelSub;
-      hotelNameInput.placeholder = t.hotelPh;
-      document.getElementById("t_btn_save").textContent = t.btnSave;
-      document.getElementById("t_hotels_list_title").textContent = t.listTitle;
-      document.getElementById("t_hotels_list_sub").textContent = t.listSub;
-      document.getElementById("t_th_id").textContent = t.thId;
-      document.getElementById("t_th_name").textContent = t.thName;
-      document.getElementById("t_th_depts").textContent = t.thDepts;
-      document.getElementById("t_th_action").textContent = t.thAction;
-      document.getElementById("t_dept_title").textContent = t.deptTitle;
-      document.getElementById("t_dept_sub").textContent = t.deptSub;
-      deptNameInput.placeholder = t.deptPh;
-      document.getElementById("t_btn_add_dept").textContent = t.btnAddDept;
-      document.getElementById("t_modal_title").textContent = t.modalTitle;
-      document.getElementById("t_modal_desc").textContent = t.modalDesc;
-      cancelDeleteBtn.textContent = t.cancel;
-      confirmDeleteBtn.textContent = t.confirm;
-      passcodeError.textContent = t.wrongCode;
-
-      renderAll();
-    }
-
-    function renderAll() {
-      const t = I18N[currentLang];
-      // Stats
-      statHotels.textContent = hotels.length;
-      const totalDepts = hotels.reduce((sum, h) => sum + (h.departments ? h.departments.length : 0), 0);
-      statDepts.textContent = totalDepts;
-
-      // Hotels Table
-      if (hotels.length === 0) {
-        hotelsTableBody.innerHTML = `<tr><td colspan="4" class="empty-state">${t.emptyHotels}</td></tr>`;
-      } else {
-        hotelsTableBody.innerHTML = hotels.map(h => `
-          <tr>
-            <td><span class="code-pill">${escapeHtml(h.id)}</span></td>
-            <td>${escapeHtml(h.name)}</td>
-            <td>${(h.departments || []).length}</td>
-            <td>
-              <button class="btn btn-danger btn-sm" onclick="requestDeleteHotel('${escapeHtml(h.id)}')">${t.btnDelete}</button>
-            </td>
-          </tr>
-        `).join("");
-      }
-
-      // Dept hotel selector
-      const prevSelected = deptHotelSelect.value;
-      if (hotels.length === 0) {
-        deptHotelSelect.innerHTML = `<option value="">--</option>`;
-        deptListContainer.innerHTML = `<div class="empty-state">${t.emptyHotels}</div>`;
-        return;
-      }
-      deptHotelSelect.innerHTML = hotels.map(h =>
-        `<option value="${escapeHtml(h.id)}">${escapeHtml(h.name)} (${escapeHtml(h.id)})</option>`
-      ).join("");
-      if (hotels.some(h => h.id === prevSelected)) {
-        deptHotelSelect.value = prevSelected;
-      }
-      renderDepartments();
-    }
-
-    function renderDepartments() {
-      const t = I18N[currentLang];
-      const hotel = hotels.find(h => h.id === deptHotelSelect.value);
-      if (!hotel || !hotel.departments || hotel.departments.length === 0) {
-        deptListContainer.innerHTML = `<div class="empty-state">${t.emptyDepts}</div>`;
-        return;
-      }
-      deptListContainer.innerHTML = hotel.departments.map(d => `
-        <div class="dept-card">
-          <div>
-            <div class="dept-name">${escapeHtml(d.name)}</div>
-            <div class="dept-count">${escapeHtml(d.id)}</div>
-          </div>
-          <button class="btn btn-danger btn-sm" onclick="requestDeleteDept('${escapeHtml(hotel.id)}', '${escapeHtml(d.id)}')">${t.btnDelete}</button>
-        </div>
-      `).join("");
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, s => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[s]));
-    }
-
-    // Add Hotel
-    addHotelForm.addEventListener("submit", e => {
-      e.preventDefault();
-      const name = hotelNameInput.value.trim();
-      if (!name) return;
-      const nextNum = String(hotels.length + 1).padStart(2, "0");
-      const newId = `htl-${nextNum}-${Math.floor(Math.random() * 90 + 10)}`;
-      hotels.push({ id: newId, name, departments: [] });
-      saveHotels(hotels);
-      hotelNameInput.value = "";
-      renderAll();
-      deptHotelSelect.value = newId;
-      renderDepartments();
-    });
-
-    // Add Department
-    addDeptForm.addEventListener("submit", e => {
-      e.preventDefault();
-      const hotel = hotels.find(h => h.id === deptHotelSelect.value);
-      const name = deptNameInput.value.trim();
-      if (!hotel || !name) return;
-      if (!hotel.departments) hotel.departments = [];
-      const nextNum = String(hotel.departments.length + 1).padStart(2, "0");
-      hotel.departments.push({ id: `dpt-${nextNum}-${Math.floor(Math.random() * 90 + 10)}`, name });
-      saveHotels(hotels);
-      deptNameInput.value = "";
-      renderAll();
-    });
-
-    deptHotelSelect.addEventListener("change", renderDepartments);
-    langSelect.addEventListener("change", e => applyLang(e.target.value));
-
-    // Delete Modal Handlers
-    window.requestDeleteHotel = function (hotelId) {
-      pendingDelete = { type: "hotel", hotelId };
-      openModal();
-    };
-    window.requestDeleteDept = function (hotelId, deptId) {
-      pendingDelete = { type: "dept", hotelId, deptId };
-      openModal();
-    };
-
-    function openModal() {
-      passcodeInput.value = "";
-      passcodeError.style.display = "none";
-      deleteModal.classList.add("open");
-      setTimeout(() => passcodeInput.focus(), 50);
-    }
-    function closeModal() {
-      deleteModal.classList.remove("open");
-      pendingDelete = null;
-    }
-
-    cancelDeleteBtn.addEventListener("click", closeModal);
-    confirmDeleteBtn.addEventListener("click", () => {
-      if (passcodeInput.value !== ADMIN_PASSCODE) {
-        passcodeError.style.display = "block";
-        return;
-      }
-      if (!pendingDelete) return closeModal();
-      if (pendingDelete.type === "hotel") {
-        hotels = hotels.filter(h => h.id !== pendingDelete.hotelId);
-      } else if (pendingDelete.type === "dept") {
-        const hotel = hotels.find(h => h.id === pendingDelete.hotelId);
-        if (hotel && hotel.departments) {
-          hotel.departments = hotel.departments.filter(d => d.id !== pendingDelete.deptId);
-        }
-      }
-      saveHotels(hotels);
-      closeModal();
-      renderAll();
-    });
-
-    passcodeInput.addEventListener("keydown", e => {
-      if (e.key === "Enter") confirmDeleteBtn.click();
-      if (e.key === "Escape") closeModal();
-    });
-
-    // Init
-    applyLang(currentLang);
-  </script>
+setCmmsLanguage(localStorage.getItem(CMMS_LANG_KEY) || 'ar');
+initCmmsFirebase();
+let hotels = loadCmmsHotels();
+function renderHotels() {
+  document.getElementById('admin-hotels-list').innerHTML = hotels.map(h => {
+    const count = Array.isArray(h.assets) ? h.assets.length : 21;
+    return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;"><strong>${h.name}</strong><span class="badge badge-operational">${count} معدة</span></div><div style="color:#94a3b8;margin-top:4px;">الكود: ${h.hotelCode} • المدينة: ${h.city}</div><div style="margin-top:10px;"><a class="btn btn-primary btn-sm" href="portal.html?hotel=${encodeURIComponent(h.id)}">فتح أقسام الفندق</a></div></div>`;
+  }).join('');
+}
+function addHotelAutoCatalog() {
+  const name = document.getElementById('new-hotel-name').value.trim();
+  const hotelCode = document.getElementById('new-hotel-code').value.trim().toUpperCase();
+  const city = document.getElementById('new-hotel-city').value.trim() || 'مكة المكرمة';
+  const pin = document.getElementById('new-hotel-pin').value.trim() || '1234';
+  if (!name || !hotelCode) return cmmsToast('أدخل اسم الفندق وكوده أولاً', true);
+  if (hotels.some(h => h.hotelCode === hotelCode)) return cmmsToast('كود الفندق مستخدم مسبقاً', true);
+  const newHotel = createHotelWithCatalog({ id: hotelCode, hotelCode, name, city, pin });
+  hotels.unshift(newHotel);
+  saveCmmsHotels(hotels);
+  renderHotels();
+  document.getElementById('new-hotel-name').value = '';
+  document.getElementById('new-hotel-code').value = '';
+  cmmsToast(`تمت إضافة ${name} مع 21 معدة تلقائياً ✅`);
+}
+function confirmDeleteTest() {
+  const v = document.getElementById('admin-delete-confirm').value.trim();
+  if (v !== '2026') return cmmsToast('يجب إدخال رمز الإدارة 2026 لتأكيد الحذف', true);
+  cmmsToast('تم التحقق من رمز الحذف 2026 ✅');
+}
+renderHotels();
+</script>
 </body>
 </html>

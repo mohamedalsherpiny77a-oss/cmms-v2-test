@@ -3,65 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Report - AlWateen CMMS v2</title>
+  <title>التقرير العام والطباعة | شركة الوتين للصيانة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="theme.css" />
 </head>
 <body>
-  <header class="topbar no-print">
-    <a class="brand" href="index.html">
-      <span>شركة الوتين للصيانة</span>
-      <span class="badge">Print</span>
-    </a>
-    <div class="row">
-      <button class="btn btn-sm" onclick="window.print()">طباعة / حفظ PDF</button>
-      <a href="portal.html" class="btn btn-secondary btn-sm">رجوع</a>
-    </div>
-  </header>
-
-  <main class="container">
-    <div id="reportHeader" class="card"></div>
-    <div class="card">
-      <h3 class="mb-1">جدول قطع الغيار المعتمدة</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>رقم القطعة</th>
-              <th>الوصف</th>
-              <th>المواصفات</th>
-              <th>الرصيد الافتتاحي</th>
-            </tr>
-          </thead>
-          <tbody id="reportParts"></tbody>
-        </table>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="company-hero-title">شركة الوتين للصيانة</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="lang-btn" onclick="setCmmsLanguage('ar')">عربي</button>
+        <button class="lang-btn" onclick="setCmmsLanguage('en')">EN</button>
+        <button class="lang-btn" onclick="setCmmsLanguage('ur')">اردو</button>
+        <a class="btn btn-outline btn-sm" href="index.html">الدخول</a>
+        <a class="btn btn-outline btn-sm" href="portal.html">الأقسام</a>
+        <a class="btn btn-outline btn-sm" href="qr.html">QR</a>
+        <a class="btn btn-outline btn-sm" href="report-print.html">التقرير</a>
       </div>
     </div>
-  </main>
-
-  <script type="module">
-    import { getEquipmentById, getSparePartsByAssetId } from "./catalog-data.js";
-
-    const assetId = new URLSearchParams(window.location.search).get("asset") || "MX-01";
-    const eq = getEquipmentById(assetId);
-    const parts = getSparePartsByAssetId(assetId);
-
-    document.getElementById("reportHeader").innerHTML = eq ? `
-      <h2>تقرير فني للمعدة: ${eq.id} — ${eq.nameAr}</h2>
-      <p class="muted mt-1">${eq.nameEn}</p>
-      <p class="mt-1"><strong>القسم:</strong> ${eq.departmentAr} | <strong>الشركة:</strong> ${eq.brand} | <strong>الموديل:</strong> ${eq.model}</p>
-      <p class="muted mt-1"><strong>القدرة الكهربائية:</strong> ${eq.power || "-"} | <strong>تاريخ الطباعة:</strong> ${new Date().toLocaleDateString("ar-SA")}</p>
-    ` : `<p>المعدة غير موجودة: ${assetId}</p>`;
-
-    document.getElementById("reportParts").innerHTML = parts.map((p, i) => `
-      <tr>
-        <td>${i + 1}</td>
-        <td><code>${p.partNumber}</code></td>
-        <td>${p.name}</td>
-        <td>${p.specs}</td>
-        <td>${p.defaultStock}</td>
+  </header>
+  <main class="container">
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+    <h1>📊 التقرير العام للمعدات والأقسام</h1>
+    <button class="btn btn-emerald btn-sm" onclick="window.print()">🖨️ طباعة / PDF</button>
+  </div>
+  <table style="width:100%;border-collapse:collapse;">
+    <thead>
+      <tr style="border-bottom:1px solid #24324d;text-align:right;">
+        <th style="padding:8px;">الكود</th>
+        <th style="padding:8px;">المعدة</th>
+        <th style="padding:8px;">القسم / الموقع</th>
+        <th style="padding:8px;">الموديل</th>
       </tr>
-    `).join("");
-  </script>
+    </thead>
+    <tbody id="report-rows"></tbody>
+  </table>
+</div>
+</main>
+  <footer class="app-footer">
+    جميع الحقوق محفوظة ل<a href="admin.html" style="color:#38bdf8;text-decoration:none;font-weight:700;">إدارة</a> الوتين للصيانة
+  </footer>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="firebase-init.js"></script>
+  <script src="i18n.js"></script>
+  <script src="media-compress.js"></script>
+  <script src="notifications.js"></script>
+  <script src="catalog-data.js"></script>
+  <script src="state-store.js"></script>
+  <script src="ui-shared.js"></script>
+  <script>
+setCmmsLanguage(localStorage.getItem(CMMS_LANG_KEY) || 'ar');
+document.getElementById('report-rows').innerHTML = CMMS_CATALOG_21.map(a => `
+  <tr style="border-bottom:1px solid rgba(36,50,77,0.5);">
+    <td style="padding:8px;color:#38bdf8;font-weight:800;">${a.code}</td>
+    <td style="padding:8px;font-weight:700;">${a.name}</td>
+    <td style="padding:8px;">${a.category}</td>
+    <td style="padding:8px;color:#94a3b8;">${a.model}</td>
+  </tr>
+`).join('');
+</script>
 </body>
 </html>

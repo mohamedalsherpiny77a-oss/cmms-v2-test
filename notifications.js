@@ -1,43 +1,23 @@
-/**
- * AlWateen Maintenance Company - CMMS v2 (cmms-v2-test)
- * File: notifications.js
- * Scoped notifications per hotel/role to avoid cross-hotel overlap.
- */
-export function showToast(message, duration = 3000) {
-  let toast = document.getElementById("alwateenToast");
-  if (!toast) {
-    toast = document.createElement("div");
-    toast.id = "alwateenToast";
-    toast.className = "toast";
-    document.body.appendChild(toast);
-  }
-  toast.textContent = message;
-  toast.style.display = "block";
-  clearTimeout(window.__alwateenToastTimer);
-  window.__alwateenToastTimer = setTimeout(() => {
-    toast.style.display = "none";
-  }, duration);
-}
-
-export function getScopedNotifications(hotelId) {
-  const key = `alwateen_notifs_${hotelId || "global"}`;
+function playCmmsAlertSound() {
   try {
-    return JSON.parse(localStorage.getItem(key) || "[]");
-  } catch {
-    return [];
-  }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.36);
+  } catch (e) {}
 }
-
-export function pushScopedNotification(hotelId, title, body) {
-  const key = `alwateen_notifs_${hotelId || "global"}`;
-  const list = getScopedNotifications(hotelId);
-  list.unshift({
-    id: Date.now(),
-    title,
-    body,
-    createdAt: new Date().toISOString(),
-    read: false
-  });
-  localStorage.setItem(key, JSON.stringify(list.slice(0, 30)));
-  showToast(`${title}: ${body}`);
+function notifyCmmsEvent(title, body) {
+  playCmmsAlertSound();
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try { new Notification(title, { body, vibrate: [200, 100, 200] }); } catch (e) {}
+  }
 }
