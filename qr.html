@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR View - AlWateen CMMS v2</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span data-i18n="brand">شركة الوتين للصيانة</span>
+      <span class="badge">QR</span>
+    </a>
+    <div class="row">
+      <div id="langSwitcher"></div>
+      <a href="portal.html" class="btn btn-secondary btn-sm" data-i18n="backHome">الرئيسية</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="assetCard" class="card"></div>
+
+    <div class="card">
+      <h3 data-i18n="submitTicket">رفع بلاغ صيانة</h3>
+      <form id="ticketForm" class="mt-1">
+        <label>وصف العطل</label>
+        <textarea id="issueText" rows="3" required placeholder="اكتب وصفاً مختصراً للمشكلة..."></textarea>
+        <label class="mt-1">إرفاق صورة (تُضغط تلقائياً أقل من 150 KB)</label>
+        <input id="issueImage" type="file" accept="image/*" />
+        <p id="imgInfo" class="muted mt-1"></p>
+        <button type="submit" class="btn btn-success mt-1" data-i18n="save">حفظ</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 class="mb-1" data-i18n="spareParts">قطع الغيار</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>الكود</th>
+              <th>الاسم</th>
+              <th>المواصفات</th>
+              <th>الرصيد</th>
+            </tr>
+          </thead>
+          <tbody id="partsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { getEquipmentById, getSparePartsByAssetId } from "./catalog-data.js";
+    import { compressImageUnder150KB } from "./media-compress.js";
+    import { showToast, pushScopedNotification } from "./notifications.js";
+    import { applyTranslations, mountLangSwitcher } from "./i18n.js";
+
+    applyTranslations();
+    mountLangSwitcher();
+
+    const params = new URLSearchParams(window.location.search);
+    const assetId = params.get("asset") || "MX-01";
+    const hotelId = params.get("hotel") || "demo-hotel";
+    const eq = getEquipmentById(assetId);
+    const parts = getSparePartsByAssetId(assetId);
+
+    const card = document.getElementById("assetCard");
+    if (!eq) {
+      card.innerHTML = `<p>المعدة غير موجودة: ${assetId}</p>`;
+    } else {
+      card.innerHTML = `
+        <div class="row" style="justify-content:space-between;">
+          <h2>${eq.id} — ${eq.nameAr}</h2>
+          <span class="badge">${eq.brand}</span>
+        </div>
+        <p class="muted mt-1">${eq.nameEn}</p>
+        <p class="mt-1"><strong>القسم:</strong> ${eq.departmentAr} | <strong>الموديل:</strong> ${eq.model}</p>
+        <p class="muted mt-1"><strong>الكهرباء:</strong> ${eq.power || "-"} ${eq.weight ? "| <strong>الوزن:</strong> " + eq.weight : ""}</p>
+      `;
+    }
+
+    document.getElementById("partsBody").innerHTML = parts.map(p => `
+      <tr>
+        <td><code>${p.partNumber}</code></td>
+        <td>${p.name}</td>
+        <td class="muted">${p.specs}</td>
+        <td>${p.defaultStock}</td>
+      </tr>
+    `).join("");
+
+    let compressedData = null;
+    document.getElementById("issueImage").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        compressedData = await compressImageUnder150KB(file);
+        document.getElementById("imgInfo").textContent = `تم الضغط: ${compressedData.sizeKB} KB (${compressedData.width}x${compressedData.height})`;
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById("ticketForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = document.getElementById("issueText").value.trim();
+      pushScopedNotification(hotelId, `بلاغ جديد ${assetId}`, text);
+      e.target.reset();
+      document.getElementById("imgInfo").textContent = "";
+      compressedData = null;
+    });
+  </script>
+</body>
+</html>

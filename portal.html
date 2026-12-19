@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal - AlWateen CMMS v2</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span data-i18n="brand">شركة الوتين للصيانة</span>
+      <span class="badge">Portal</span>
+    </a>
+    <div class="row">
+      <div id="langSwitcher"></div>
+      <a href="index.html" class="btn btn-secondary btn-sm" data-i18n="backHome">الرئيسية</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <h2 data-i18n="equipmentCatalog">كتالوج المعدات</h2>
+        <span class="badge" id="countBadge">0</span>
+      </div>
+      <div class="mt-1">
+        <input id="searchInput" type="text" data-i18n-placeholder="searchPlaceholder" placeholder="ابحث باسم المعدة أو الكود (مثال: MX-01)..." />
+      </div>
+    </div>
+
+    <div id="equipmentGrid" class="grid"></div>
+  </main>
+
+  <script type="module">
+    import { EQUIPMENT_CATALOG, getSparePartsByAssetId } from "./catalog-data.js";
+    import { applyTranslations, mountLangSwitcher, getLang } from "./i18n.js";
+
+    applyTranslations();
+    mountLangSwitcher();
+
+    const grid = document.getElementById("equipmentGrid");
+    const countBadge = document.getElementById("countBadge");
+    const searchInput = document.getElementById("searchInput");
+
+    function render(list) {
+      const lang = getLang();
+      countBadge.textContent = `${list.length} / ${EQUIPMENT_CATALOG.length}`;
+      grid.innerHTML = list.map(eq => {
+        const partsCount = getSparePartsByAssetId(eq.id).length;
+        const title = lang === "en" ? eq.nameEn : eq.nameAr;
+        const dept = lang === "en" ? eq.department : eq.departmentAr;
+        return `
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <strong>${eq.id}</strong>
+              <span class="badge">${partsCount} قطعة</span>
+            </div>
+            <h3 class="mt-1">${title}</h3>
+            <p class="muted mt-1">${dept} • ${eq.brand}</p>
+            <div class="row mt-2">
+              <a class="btn btn-sm" href="qr.html?asset=${eq.id}&role=tech">عرض QR</a>
+              <a class="btn btn-secondary btn-sm" href="report-print.html?asset=${eq.id}">تقرير</a>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) return render(EQUIPMENT_CATALOG);
+      render(EQUIPMENT_CATALOG.filter(eq =>
+        eq.id.toLowerCase().includes(q) ||
+        eq.nameAr.toLowerCase().includes(q) ||
+        eq.nameEn.toLowerCase().includes(q) ||
+        eq.department.toLowerCase().includes(q) ||
+        eq.departmentAr.toLowerCase().includes(q)
+      ));
+    });
+
+    render(EQUIPMENT_CATALOG);
+  </script>
+</body>
+</html>

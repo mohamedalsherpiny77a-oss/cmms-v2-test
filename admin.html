@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin - AlWateen CMMS v2</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span data-i18n="brand">شركة الوتين للصيانة</span>
+      <span class="badge">Admin</span>
+    </a>
+    <div class="row">
+      <div id="langSwitcher"></div>
+      <a href="index.html" class="btn btn-secondary btn-sm" data-i18n="backHome">الرئيسية</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h2 data-i18n="addHotel">إضافة فندق جديد</h2>
+      <form id="hotelForm" class="row mt-1">
+        <input id="hotelName" type="text" required placeholder="اسم الفندق (مثال: فندق مكة التجريبي)" style="flex:1;min-width:220px;" />
+        <button type="submit" class="btn btn-success" data-i18n="save">حفظ</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 class="mb-1">قائمة الفنادق المسجلة (تجريبي محلي)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>المعرف</th>
+              <th>اسم الفندق</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="hotelsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { applyTranslations, mountLangSwitcher, t } from "./i18n.js";
+    import { showToast } from "./notifications.js";
+
+    applyTranslations();
+    mountLangSwitcher();
+
+    const STORAGE_KEY = "alwateen_test_hotels";
+    const ADMIN_PASSCODE = "2026"; // Change in production
+
+    function loadHotels() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[{"id":"htl-01","name":"فندق تجريبي - مكة"}]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHotels(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function render() {
+      const list = loadHotels();
+      document.getElementById("hotelsBody").innerHTML = list.map(h => `
+        <tr>
+          <td><code>${h.id}</code></td>
+          <td>${h.name}</td>
+          <td><button class="btn btn-danger btn-sm" data-del="${h.id}">${t("delete")}</button></td>
+        </tr>
+      `).join("");
+
+      document.querySelectorAll("[data-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const code = prompt(t("passcodePrompt"));
+          if (code !== ADMIN_PASSCODE) {
+            showToast(t("wrongPasscode"));
+            return;
+          }
+          const updated = loadHotels().filter(x => x.id !== btn.getAttribute("data-del"));
+          saveHotels(updated);
+          render();
+          showToast("تم حذف الفندق");
+        });
+      });
+    }
+
+    document.getElementById("hotelForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("hotelName").value.trim();
+      if (!name) return;
+      const list = loadHotels();
+      list.push({ id: `htl-${String(list.length + 1).padStart(2, "0")}`, name });
+      saveHotels(list);
+      e.target.reset();
+      render();
+      showToast("تم إضافة الفندق");
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report - AlWateen CMMS v2</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <a class="brand" href="index.html">
+      <span>شركة الوتين للصيانة</span>
+      <span class="badge">Print</span>
+    </a>
+    <div class="row">
+      <button class="btn btn-sm" onclick="window.print()">طباعة / حفظ PDF</button>
+      <a href="portal.html" class="btn btn-secondary btn-sm">رجوع</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="reportHeader" class="card"></div>
+    <div class="card">
+      <h3 class="mb-1">جدول قطع الغيار المعتمدة</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>رقم القطعة</th>
+              <th>الوصف</th>
+              <th>المواصفات</th>
+              <th>الرصيد الافتتاحي</th>
+            </tr>
+          </thead>
+          <tbody id="reportParts"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { getEquipmentById, getSparePartsByAssetId } from "./catalog-data.js";
+
+    const assetId = new URLSearchParams(window.location.search).get("asset") || "MX-01";
+    const eq = getEquipmentById(assetId);
+    const parts = getSparePartsByAssetId(assetId);
+
+    document.getElementById("reportHeader").innerHTML = eq ? `
+      <h2>تقرير فني للمعدة: ${eq.id} — ${eq.nameAr}</h2>
+      <p class="muted mt-1">${eq.nameEn}</p>
+      <p class="mt-1"><strong>القسم:</strong> ${eq.departmentAr} | <strong>الشركة:</strong> ${eq.brand} | <strong>الموديل:</strong> ${eq.model}</p>
+      <p class="muted mt-1"><strong>القدرة الكهربائية:</strong> ${eq.power || "-"} | <strong>تاريخ الطباعة:</strong> ${new Date().toLocaleDateString("ar-SA")}</p>
+    ` : `<p>المعدة غير موجودة: ${assetId}</p>`;
+
+    document.getElementById("reportParts").innerHTML = parts.map((p, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><code>${p.partNumber}</code></td>
+        <td>${p.name}</td>
+        <td>${p.specs}</td>
+        <td>${p.defaultStock}</td>
+      </tr>
+    `).join("");
+  </script>
+</body>
+</html>
