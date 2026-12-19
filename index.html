@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlWateen CMMS v2 - Test</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span data-i18n="brand">شركة الوتين للصيانة</span>
+      <span class="badge">v2-test</span>
+    </a>
+    <div id="langSwitcher"></div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h1 data-i18n="brand">شركة الوتين للصيانة</h1>
+      <p class="muted mt-1" data-i18n="subtitle">نظام إدارة الصيانة الفندقية الذكي (CMMS v2 - Test)</p>
+    </div>
+
+    <h2 class="mb-1" data-i18n="selectRole">اختر بوابة الدخول</h2>
+    <div class="grid">
+      <a href="admin.html" class="card" style="text-decoration:none;color:inherit;">
+        <h3 data-i18n="adminRole">الإدارة العليا</h3>
+        <p class="muted mt-1">إدارة الفنادق والأصول والتصاريح</p>
+      </a>
+      <a href="portal.html" class="card" style="text-decoration:none;color:inherit;">
+        <h3 data-i18n="techRole">بوابة الفني / المهندس / الفندق</h3>
+        <p class="muted mt-1">استعراض المعدات الـ 21 وقطع الغيار الـ 370 ورفع البلاغات</p>
+      </a>
+      <a href="qr.html?asset=MX-01&role=tech" class="card" style="text-decoration:none;color:inherit;">
+        <h3 data-i18n="qrRole">مسح QR للمعدة</h3>
+        <p class="muted mt-1">معاينة صفحة المعدة السريعة عبر رمز QR</p>
+      </a>
+      <a href="report-print.html?asset=MX-01" class="card" style="text-decoration:none;color:inherit;">
+        <h3 data-i18n="printRole">طباعة التقارير</h3>
+        <p class="muted mt-1">تقرير فني جاهز للطباعة أو الحفظ PDF</p>
+      </a>
+    </div>
+  </main>
+
+  <script type="module">
+    import { applyTranslations, mountLangSwitcher } from "./i18n.js";
+    applyTranslations();
+    mountLangSwitcher();
+  </script>
+</body>
+</html>
