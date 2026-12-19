@@ -1,0 +1,182 @@
+/* Alwateen CMMS v2 - QR Guest Welcome Card & Lock Styles */
+.qr-locked-box {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1.5px solid rgba(245, 158, 11, 0.65);
+  border-radius: 18px;
+  padding: 16px;
+  margin: 14px 0;
+  color: #f8fafc;
+}
+
+.qr-locked-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.qr-locked-badge {
+  color: #fbbf24;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.qr-clear-btn {
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.qr-asset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.qr-asset-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.qr-asset-code {
+  color: #fbbf24;
+  font-weight: 700;
+  margin: 4px 0;
+}
+
+.qr-asset-sub {
+  color: #cbd5e1;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.qr-status-pill {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.qr-asset-thumb {
+  width: 82px;
+  height: 82px;
+  border-radius: 14px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.qr-asset-thumb-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.qr-request-btn {
+  width: 100%;
+  background: #f59e0b;
+  color: #0f172a;
+  font-weight: 800;
+  border: none;
+  border-radius: 12px;
+  padding: 13px 16px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.qr-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.82);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 9999;
+}
+
+.qr-modal-card {
+  width: 100%;
+  max-width: 460px;
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 18px;
+  padding: 18px;
+  color: #f8fafc;
+}
+
+.qr-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.qr-modal-close {
+  background: transparent;
+  color: #94a3b8;
+  border: none;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.qr-modal-desc {
+  color: #94a3b8;
+  font-size: 0.9rem;
+  margin-bottom: 12px;
+}
+
+.qr-label {
+  display: block;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  margin: 10px 0 5px;
+}
+
+.qr-input, .qr-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: inherit;
+}
+
+.qr-modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.qr-secondary-btn {
+  background: #334155;
+  color: #f8fafc;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+}
+
+/* منع إظهار لوحة النظام قبل تسجيل الدخول في وضع الباركود */
+body.qr-guest-mode #appShell,
+body.qr-guest-mode #dashboardView,
+body.qr-guest-mode .main-system-shell {
+  display: none !important;
+}
