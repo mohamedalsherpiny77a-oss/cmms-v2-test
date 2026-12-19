@@ -1,0 +1,22 @@
+/* Alwateen CMMS v2 - A4 Print Styles */
+.a4-paper {
+  background: #ffffff !important; color: #0f172a !important;
+  padding: 26px; border-radius: 8px; font-family: 'Cairo', sans-serif;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.a4-paper * { color: #0f172a !important; }
+.a4-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
+.a4-table th, .a4-table td { border: 1px solid #cbd5e1 !important; padding: 8px 10px; text-align: right; }
+.a4-table th { background: #f1f5f9 !important; font-weight: 800; }
+
+#printable-report-area { display: none; }
+
+@media print {
+  body * { visibility: hidden !important; }
+  #printable-report-area, #printable-report-area * { visibility: visible !important; }
+  #printable-report-area {
+    display: block !important; position: absolute; left: 0; top: 0;
+    width: 100%; background: #ffffff !important; padding: 0; margin: 0;
+  }
+  @page { size: A4; margin: 12mm; }
+}
