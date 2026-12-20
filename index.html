@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>شركة الوتين للصيانة | نظام إدارة صيانة الفنادق الذكي</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/print.css" media="print" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="lang-switch" role="group" aria-label="Language switcher">
+        <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+        <button type="button" class="lang-btn" data-lang="en">English</button>
+        <button type="button" class="lang-btn" data-lang="ur">اردو</button>
+      </div>
+      <button type="button" id="installPwaBtn" class="btn btn-outline btn-sm" hidden>
+        تثبيت التطبيق على الهاتف / الكمبيوتر
+      </button>
+    </header>
+
+    <!-- View 1: Welcome & Role Login -->
+    <main id="welcomeView" class="card welcome-card">
+      <div class="brand-header">
+        <div class="logo-badge" id="welcomeLogoBadge">الوتين</div>
+        <p class="subtitle-accent" data-i18n="ownerLabel">مالك الموقع وشركة الصيانة</p>
+        <h1 class="brand-title" id="welcomeCompanyName" data-i18n="companyName">شركة الوتين</h1>
+        <p class="brand-desc" data-i18n="systemTitle">نظام إدارة صيانة معدات المطابخ والمغاسل للفنادق</p>
+      </div>
+
+      <section class="role-section">
+        <label class="section-label" data-i18n="chooseRole">اختر الصلاحية للدخول:</label>
+        <div class="role-grid">
+          <button type="button" class="role-btn active" data-role="technician" data-i18n="roleTech">الفني</button>
+          <button type="button" class="role-btn" data-role="engineer" data-i18n="roleEng">المهندس</button>
+          <button type="button" class="role-btn" data-role="hotel" data-i18n="roleHotel">إدارة الفندق</button>
+        </div>
+      </section>
+
+      <form id="loginForm" class="login-form">
+        <div class="field-group">
+          <label for="hotelCodeInput" data-i18n="hotelCodeLabel">كود الفندق:</label>
+          <input id="hotelCodeInput" type="text" value="HTL-01" placeholder="HTL-01" required />
+          <small id="hotelNameHint" class="hint-text">دابل تري باي هيلتون مكه العزيزيه (HTL-01)</small>
+        </div>
+
+        <div class="field-group">
+          <label for="hotelPinInput" data-i18n="hotelPinLabel">الرقم السري للفندق (4 أرقام):</label>
+          <div class="password-wrap">
+            <input id="hotelPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required />
+            <button type="button" id="togglePinBtn" class="icon-btn" aria-label="إظهار أو إخفاء الرقم السري">👁</button>
+          </div>
+        </div>
+
+        <div class="row-actions">
+          <label class="checkbox-wrap">
+            <input id="rememberSession" type="checkbox" checked />
+            <span data-i18n="rememberSession">حفظ الجلسة تلقائياً</span>
+          </label>
+          <button type="button" id="enableNotifBtn" class="btn btn-outline btn-sm" data-i18n="enableNotifications">
+            تفعيل الإشعارات
+          </button>
+        </div>
+
+        <button type="submit" class="btn btn-success btn-block" data-i18n="loginBtn">تسجيل الدخول</button>
+        <button type="button" id="openQrScannerBtn" class="btn btn-secondary btn-block" data-i18n="scanQrBtn">
+          مسح الباركود (QR) بالكاميرا
+        </button>
+      </form>
+      <p id="loginStatus" class="status-msg" role="status"></p>
+    </main>
+
+    <!-- View 2: QR Locked Visitor Card (Asset Photo + General Info + Maintenance Request + Back) -->
+    <section id="qrAssetView" class="card qr-card" hidden>
+      <div class="qr-card-header">
+        <span class="badge badge-info" id="qrAssetCode">EQ-01</span>
+        <span class="badge badge-success" id="qrAssetStatus">تعمل</span>
+      </div>
+      <div class="asset-photo-box">
+        <img id="qrAssetPhoto" src="" alt="صورة المعدة" />
+        <div id="qrAssetPhotoFallback" class="photo-fallback">صورة المعدة</div>
+      </div>
+      <h2 id="qrAssetName">فرن كومبي ستيمر 10 صواني</h2>
+      <ul class="asset-meta">
+        <li><strong>الفندق:</strong> <span id="qrHotelName">دابل تري باي هيلتون مكه العزيزيه</span></li>
+        <li><strong>القسم / الموقع:</strong> <span id="qrAssetDept">المطبخ الرئيسي</span></li>
+        <li><strong>الموديل:</strong> <span id="qrAssetModel">RATIONAL SCC</span></li>
+      </ul>
+
+      <form id="qrRequestForm" class="inline-form">
+        <label for="qrIssueNote">وصف العطل أو الطلب:</label>
+        <textarea id="qrIssueNote" rows="3" placeholder="اكتب وصفاً مختصراً للمشكلة..." required></textarea>
+        <button type="submit" class="btn btn-success btn-block">رفع طلب صيانة</button>
+      </form>
+
+      <button type="button" id="qrBackToWelcomeBtn" class="btn btn-outline btn-block">
+        رجوع للصفحة الترحيبية
+      </button>
+      <p id="qrRequestStatus" class="status-msg" role="status"></p>
+    </section>
+
+    <!-- View 3: QR Scanner Modal -->
+    <div id="qrModal" class="modal" hidden>
+      <div class="modal-box card">
+        <div class="modal-head">
+          <h3>مسح باركود المعدة (QR) بالكاميرا</h3>
+          <button type="button" id="closeQrModalBtn" class="icon-btn">✕</button>
+        </div>
+        <p class="hint-text">وجه الكاميرا نحو ملصق الباركود المثبت على المعدة لعرض بياناتها وإرسال طلب صيانة لها فقط.</p>
+        <div class="scanner-preview">
+          <video id="qrVideo" autoplay playsinline muted></video>
+          <span id="scannerPlaceholder">جاري فتح الكاميرا...</span>
+        </div>
+        <div class="field-group">
+          <label for="manualQrInput">أو أدخل رابط / كود الباركود يدوياً:</label>
+          <div class="inline-row">
+            <input id="manualQrInput" type="text" placeholder="مثال: EQ-01 أو رابط QR" />
+            <button type="button" id="confirmManualQrBtn" class="btn btn-success">تأكيد</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- View 4: Role Workspace (Technician / Engineer / Hotel Management) -->
+    <section id="workspaceView" class="workspace" hidden>
+      <div class="workspace-head card">
+        <div>
+          <h2 id="wsTitle">لوحة العمل</h2>
+          <p id="wsSub" class="hint-text"></p>
+        </div>
+        <div class="inline-row">
+          <button type="button" id="printHotelReportBtn" class="btn btn-warning btn-sm">تقرير الحالة العامة للفندق</button>
+          <button type="button" id="logoutBtn" class="btn btn-outline btn-sm">خروج / تبديل الدور</button>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="card">
+          <h3>المعدات (القالب الموحد: 21 معدة)</h3>
+          <div id="assetList" class="asset-list"></div>
+        </div>
+
+        <div class="card">
+          <h3>تنفيذ وإنهاء أعمال الصيانة وخصم قطع الغيار</h3>
+          <form id="completeWorkForm" class="inline-form">
+            <input id="woIdInput" type="text" placeholder="رقم أمر العمل (مثال: WO-1001)" required />
+            <select id="woAssetSelect" required></select>
+            <textarea id="woSummaryInput" rows="3" placeholder="اكتب الأعمال التي تم تنفيذها..." required></textarea>
+            <div class="inline-row">
+              <input id="woPartCodeInput" type="text" placeholder="كود قطعة الغيار للخصم (اختياري)" />
+              <input id="woPartQtyInput" type="number" min="1" value="1" />
+            </div>
+            <button type="submit" class="btn btn-success btn-block">إنهاء أعمال الصيانة وخصم المخزون</button>
+          </form>
+
+          <hr class="divider" />
+          <h3>طلب قطعة غيار غير مدرجة</h3>
+          <form id="unlistedPartForm" class="inline-form">
+            <input id="unlistedPartName" type="text" placeholder="اسم القطعة المطلوبة" required />
+            <input id="unlistedPartSpec" type="text" placeholder="المواصفات (فولت / موديل / مقاس)" />
+            <input id="unlistedPartQty" type="number" min="1" value="1" required />
+            <button type="submit" class="btn btn-secondary btn-block">إرسال طلب قطعة غير مدرجة</button>
+          </form>
+
+          <div id="hotelOnlyAddPart" hidden>
+            <hr class="divider" />
+            <h3>إضافة قطعة غيار جديدة (خاص بإدارة الفندق)</h3>
+            <form id="addSparePartForm" class="inline-form">
+              <input id="newPartCode" type="text" placeholder="رقم/كود القطعة" required />
+              <input id="newPartName" type="text" placeholder="اسم القطعة" required />
+              <input id="newPartStock" type="number" min="0" value="1" required />
+              <button type="submit" class="btn btn-warning btn-block">إضافة للمخزون</button>
+            </form>
+          </div>
+          <p id="wsStatus" class="status-msg" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer" id="siteFooter">
+      جميع الحقوق محفوظة لـ <a href="admin.html" class="admin-footer-link" title="بوابة الإدارة">إدارة</a> شركة الوتين للصيانة
+    </footer>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="js/catalog-21.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/qr-guard.js"></script>
+  <script src="js/workflows.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

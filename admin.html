@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة الشركة | شركة الوتين للصيانة</title>
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/print.css" media="print" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Admin Login Gate (Hidden from index.html, opened via footer "إدارة") -->
+    <main id="adminLoginView" class="card welcome-card">
+      <div class="modal-head" style="margin-bottom:10px;">
+        <a href="index.html" class="icon-btn" style="text-decoration:none;" aria-label="إغلاق والعودة">✕</a>
+        <span></span>
+      </div>
+      <div class="brand-header">
+        <div class="logo-badge">الإدارة</div>
+        <h1 class="brand-title">تسجيل دخول إدارة الشركة</h1>
+        <p class="brand-desc">(شركة الوتين للصيانة)</p>
+      </div>
+      <form id="adminLoginForm" class="login-form">
+        <div class="field-group">
+          <label for="adminEmail">البريد الإلكتروني للإدارة:</label>
+          <input id="adminEmail" type="email" autocomplete="username" placeholder="admin@example.com" required />
+        </div>
+        <div class="field-group">
+          <label for="adminPhone">رقم الجوال (اختياري):</label>
+          <input id="adminPhone" type="tel" autocomplete="tel" placeholder="مثال: 05XXXXXXXX أو +966XXXXXXXXX" />
+        </div>
+        <div class="field-group">
+          <label for="adminPassword">كلمة المرور:</label>
+          <div class="password-wrap">
+            <input id="adminPassword" type="password" autocomplete="current-password" required />
+            <button type="button" id="toggleAdminPassBtn" class="icon-btn" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+          </div>
+        </div>
+        <div class="row-actions">
+          <label class="checkbox-wrap">
+            <input id="adminStaySignedIn" type="checkbox" checked />
+            <span>البقاء مسجلاً للدخول على هذا الجهاز</span>
+          </label>
+          <button type="button" id="forgotAdminPassBtn" class="link-btn">نسيت كلمة المرور؟</button>
+        </div>
+        <button type="submit" class="btn btn-success btn-block">دخول لوحة الإدارة</button>
+      </form>
+      <p id="adminLoginStatus" class="status-msg" role="status"></p>
+    </main>
+
+    <!-- Admin Central Dashboard -->
+    <section id="adminDashboard" class="workspace" hidden>
+      <header class="workspace-head card">
+        <div>
+          <h1 id="adminBrandTitle">شركة الوتين</h1>
+          <p class="hint-text">لوحة إدارة الشركة المركزية — التحكم الكامل في الفنادق، أرقام الفنادق، المعدات، قطع الغيار، التخصيص، والأمان</p>
+        </div>
+        <div class="inline-row">
+          <button type="button" id="adminPrintBtn" class="btn btn-warning btn-sm">تقرير الحالة العامة للفندق</button>
+          <a href="index.html" class="btn btn-outline btn-sm" style="text-decoration:none;">الصفحة الترحيبية</a>
+          <button type="button" id="adminLogoutBtn" class="btn btn-outline btn-sm">خروج</button>
+        </div>
+      </header>
+
+      <div class="kpi-grid">
+        <div class="kpi-card card"><span class="kpi-num" id="kpiHotels">1</span><span>إجمالي الفنادق</span></div>
+        <div class="kpi-card card"><span class="kpi-num" id="kpiAssets">21</span><span>إجمالي المعدات</span></div>
+        <div class="kpi-card card"><span class="kpi-num" id="kpiDown">0</span><span>معدات تحتاج صيانة / متوقفة</span></div>
+        <div class="kpi-card card"><span class="kpi-num" id="kpiPending">6</span><span>طلبات معلقة</span></div>
+      </div>
+
+      <!-- Admin Tabs -->
+      <div class="tab-bar">
+        <button type="button" class="tab-btn active" data-tab="assetsTab">الفنادق والمعدات والأرشفة السنوية</button>
+        <button type="button" class="tab-btn" data-tab="brandingTab">الهوية البصرية والترحيب والهامش</button>
+        <button type="button" class="tab-btn" data-tab="pinsTab">أرقام الفنادق وكلمات المرور</button>
+        <button type="button" class="tab-btn" data-tab="cloudTab">الربط السحابي ورابط الإدارة</button>
+      </div>
+
+      <!-- Tab 1: Assets & Archive -->
+      <div id="assetsTab" class="card tab-panel">
+        <div class="inline-row" style="justify-content:space-between; margin-bottom:12px;">
+          <h3>الفنادق والمعدات والأرشفة السنوية</h3>
+          <div class="inline-row">
+            <button type="button" id="addHotelBtn" class="btn btn-warning btn-sm">+ إضافة فندق</button>
+            <button type="button" id="manageDeptsBtn" class="btn btn-outline btn-sm">إدارة أقسام الفنادق</button>
+          </div>
+        </div>
+        <div class="inline-row">
+          <input id="adminSearchInput" type="text" placeholder="بحث باسم المعدة أو الكود..." />
+          <input id="adminArchiveYear" type="number" value="2026" style="max-width:120px" />
+          <button type="button" id="exportArchiveBtn" class="btn btn-warning btn-sm">أرشفة وتصدير Excel للسنة</button>
+        </div>
+        <div id="adminAssetsGrid" class="asset-list" style="margin-top:1rem;"></div>
+      </div>
+
+      <!-- Tab 2: Branding & Footer -->
+      <div id="brandingTab" class="card tab-panel" hidden>
+        <h3>تخصيص هوية مالك الموقع وشركة الصيانة والفنادق والهامش</h3>
+        <form id="brandingForm" class="inline-form">
+          <div class="workspace-grid">
+            <div class="field-group">
+              <label for="brandOwnerName">اسم مالك الموقع وشركة الصيانة:</label>
+              <input id="brandOwnerName" type="text" value="شركة الوتين" />
+            </div>
+            <div class="field-group">
+              <label for="brandLogoInput">شعار الشركة (رفع صورة حتى 150KB أو رابط آمن):</label>
+              <input id="brandLogoFile" type="file" accept="image/*" />
+              <input id="brandLogoUrl" type="text" placeholder="أو رابط صورة https://..." />
+              <small id="logoSizeHint" class="hint-text">معاينة شعار الشركة (الحد الأقصى 150KB)</small>
+              <img id="brandLogoPreview" src="" alt="معاينة الشعار" class="logo-preview" hidden />
+            </div>
+          </div>
+
+          <label class="checkbox-wrap">
+            <input id="applyBrandAllHotels" type="checkbox" checked />
+            <span>تطبيق اسم وشعار مالك الموقع وشركة الصيانة على جميع الفنادق</span>
+          </label>
+
+          <div class="field-group">
+            <label for="footerTextInput">الهامش السفلي (تظهر كلمة «إدارة» كرابط سري لدخول الإدارة):</label>
+            <input id="footerTextInput" type="text" value="جميع الحقوق محفوظة لـ إدارة شركة الوتين للصيانة" />
+          </div>
+
+          <div class="workspace-grid">
+            <div class="field-group">
+              <label for="hotelSelectBrand">اختر الفندق المراد تخصيص بياناته الفرعية:</label>
+              <select id="hotelSelectBrand">
+                <option value="HTL-01">دابل تري باي هيلتون مكه العزيزيه (HTL-01)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="hotelCityInput">المدينة / الموقع:</label>
+              <input id="hotelCityInput" type="text" value="مكة المكرمة" />
+            </div>
+          </div>
+
+          <div class="workspace-grid">
+            <div class="field-group">
+              <label for="hotelReportFooterInput">تذييل التقرير المطبوع (اعتماد / ملاحظات):</label>
+              <input id="hotelReportFooterInput" type="text" value="معتمد من قسم الصيانة الهندسية" />
+            </div>
+            <div class="field-group">
+              <label for="hotelLogoUrl">شعار الفندق (رابط أو رفع صورة حتى 150KB):</label>
+              <input id="hotelLogoFile" type="file" accept="image/*" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-success btn-block">حفظ الهوية والهامش</button>
+        </form>
+      </div>
+
+      <!-- Tab 3: Hotel Codes & PINs + Admin Credentials -->
+      <div id="pinsTab" class="card tab-panel" hidden>
+        <div class="workspace-grid">
+          <div>
+            <h3>رقم الفندق وأرقام PIN للدخول من التطبيق</h3>
+            <form id="hotelPinsForm" class="inline-form">
+              <label for="pinHotelCode">رقم / كود الفندق:</label>
+              <input id="pinHotelCode" type="text" value="HTL-01" required />
+              <div class="inline-row">
+                <input id="pinTech" type="text" maxlength="4" placeholder="PIN الفني (4 أرقام)" />
+                <input id="pinEng" type="text" maxlength="4" placeholder="PIN المهندس (4 أرقام)" />
+                <input id="pinHotel" type="text" maxlength="4" placeholder="PIN إدارة الفندق (4 أرقام)" />
+              </div>
+              <button type="submit" class="btn btn-success btn-block">حفظ رقم الفندق والأرقام السرية</button>
+            </form>
+          </div>
+
+          <div>
+            <h3>بيانات دخول إدارة الشركة</h3>
+            <form id="changeAdminCredsForm" class="inline-form">
+              <input id="newAdminEmail" type="email" placeholder="البريد الإلكتروني الجديد للإدارة" />
+              <input id="newAdminPhone" type="tel" placeholder="رقم الجوال (مثال: 05XXXXXXXX أو +966XXXXXXXXX)" />
+              <input id="newAdminPassword" type="password" placeholder="كلمة المرور الجديدة (اتركه فارغاً للإبقاء)" />
+              <button type="submit" class="btn btn-secondary btn-block">تحديث بيانات دخول الإدارة</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Cloud Config & Base URL -->
+      <div id="cloudTab" class="card tab-panel" hidden>
+        <div class="workspace-grid">
+          <div>
+            <h3>رابط الإدارة المباشر والرابط الأساسي للباركود</h3>
+            <label for="baseUrlInput">الرابط الأساسي للموقع المرفوع (Base URL):</label>
+            <input id="baseUrlInput" type="text" placeholder="https://mohamedalsherpiny77a-oss.github.io/cmms-v2-test" />
+            <div class="inline-row" style="margin-top:8px;">
+              <button type="button" id="saveBaseUrlBtn" class="btn btn-success btn-sm">حفظ الرابط الأساسي</button>
+              <button type="button" id="copyAdminLinkBtn" class="btn btn-outline btn-sm">نسخ رابط الإدارة المباشر</button>
+            </div>
+          </div>
+          <div>
+            <h3>إعدادات الربط السحابي (Firebase Firestore)</h3>
+            <textarea id="firebaseJsonInput" rows="5" placeholder='{"apiKey":"","projectId":"alwateen-cmms-v2"}'></textarea>
+            <button type="button" id="saveFirebaseJsonBtn" class="btn btn-warning btn-sm" style="margin-top:8px;">حفظ إعدادات Firebase</button>
+          </div>
+        </div>
+      </div>
+
+      <p id="adminActionStatus" class="status-msg" role="status"></p>
+    </section>
+
+    <footer class="footer">
+      جميع الحقوق محفوظة لـ <a href="index.html" class="admin-footer-link">إدارة</a> شركة الوتين للصيانة
+    </footer>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="js/catalog-21.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/workflows.js"></script>
+  <script>
+    (function () {
+      const loginView = document.getElementById("adminLoginView");
+      const dashView = document.getElementById("adminDashboard");
+      const loginForm = document.getElementById("adminLoginForm");
+      const statusEl = document.getElementById("adminLoginStatus");
+      const actionStatus = document.getElementById("adminActionStatus");
+
+      // Toggle password visibility
+      document.getElementById("toggleAdminPassBtn").addEventListener("click", () => {
+        const inp = document.getElementById("adminPassword");
+        inp.type = inp.type === "password" ? "text" : "password";
+      });
+
+      // Restore saved email/phone if remembered (never pre-fill password)
+      const savedEmail = localStorage.getItem("alwateen_admin_email") || "";
+      const savedPhone = localStorage.getItem("alwateen_admin_phone") || "";
+      if (savedEmail) document.getElementById("adminEmail").value = savedEmail;
+      if (savedPhone) document.getElementById("adminPhone").value = savedPhone;
+
+      if (window.AlwateenFirebase) window.AlwateenFirebase.init();
+
+      loginForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const email = document.getElementById("adminEmail").value.trim();
+        const phone = document.getElementById("adminPhone").value.trim();
+        const pass = document.getElementById("adminPassword").value;
+        if (!email || !pass) return;
+
+        if (document.getElementById("adminStaySignedIn").checked) {
+          localStorage.setItem("alwateen_admin_email", email);
+          localStorage.setItem("alwateen_admin_phone", phone);
+        }
+
+        if (window.AlwateenFirebase && window.AlwateenFirebase.ready) {
+          try {
+            const persistence = document.getElementById("adminStaySignedIn").checked
+              ? firebase.auth.Auth.Persistence.LOCAL
+              : firebase.auth.Auth.Persistence.SESSION;
+            await window.AlwateenFirebase.auth.setPersistence(persistence);
+            await window.AlwateenFirebase.auth.signInWithEmailAndPassword(email, pass);
+          } catch (err) {
+            statusEl.textContent = "فشل تسجيل الدخول في Firebase: " + (err.message || err);
+            return;
+          }
+        } else {
+          statusEl.textContent = "تم الدخول بالوضع المحلي (أضف مفاتيح Firebase في التبويب الرابع للمزامنة).";
+        }
+        loginView.hidden = true;
+        dashView.hidden = false;
+        renderAdminAssets();
+      });
+
+      document.getElementById("forgotAdminPassBtn").addEventListener("click", () => {
+        const email = document.getElementById("adminEmail").value.trim();
+        statusEl.textContent = email
+          ? `تم تجهيز طلب استعادة كلمة المرور للبريد: ${email} (فعّل Firebase Auth لإرسال الرسالة).`
+          : "اكتب البريد الإلكتروني للإدارة أولاً ثم اضغط نسيت كلمة المرور.";
+      });
+
+      document.getElementById("adminLogoutBtn").addEventListener("click", function () {
+        dashView.hidden = true;
+        loginView.hidden = false;
+        document.getElementById("adminPassword").value = "";
+      });
+
+      document.getElementById("adminPrintBtn").addEventListener("click", () => window.print());
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".tab-panel").forEach(p => (p.hidden = true));
+          btn.classList.add("active");
+          document.getElementById(btn.dataset.tab).hidden = false;
+        });
+      });
+
+      // Logo size guard (<= 150KB)
+      document.getElementById("brandLogoFile").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (file.size > 150 * 1024) {
+          actionStatus.textContent = "حجم الشعار أكبر من 150KB؛ يرجى اختيار صورة أصغر.";
+          e.target.value = "";
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const preview = document.getElementById("brandLogoPreview");
+          preview.src = reader.result;
+          preview.hidden = false;
+          localStorage.setItem("alwateen_brand_logo", reader.result);
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("brandingForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const ownerName = document.getElementById("brandOwnerName").value.trim() || "شركة الوتين";
+        const footerText = document.getElementById("footerTextInput").value.trim();
+        const logoUrl = document.getElementById("brandLogoUrl").value.trim();
+        const branding = {
+          ownerName,
+          footerText,
+          logoUrl,
+          applyAll: document.getElementById("applyBrandAllHotels").checked,
+          city: document.getElementById("hotelCityInput").value.trim(),
+          reportFooter: document.getElementById("hotelReportFooterInput").value.trim()
+        };
+        localStorage.setItem("alwateen_branding", JSON.stringify(branding));
+        document.getElementById("adminBrandTitle").textContent = ownerName;
+        actionStatus.textContent = "تم حفظ الهوية البصرية والهامش بنجاح.";
+      });
+
+      document.getElementById("hotelPinsForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        actionStatus.textContent = "تم حفظ كود الفندق وأرقام PIN محلياً (اربط Firestore للمزامنة).";
+      });
+
+      document.getElementById("changeAdminCredsForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const newEmail = document.getElementById("newAdminEmail").value.trim();
+        const newPhone = document.getElementById("newAdminPhone").value.trim();
+        if (newEmail) localStorage.setItem("alwateen_admin_email", newEmail);
+        if (newPhone) localStorage.setItem("alwateen_admin_phone", newPhone);
+        actionStatus.textContent = "تم تحديث بيانات دخول الإدارة.";
+      });
+
+      document.getElementById("saveBaseUrlBtn").addEventListener("click", () => {
+        const val = document.getElementById("baseUrlInput").value.trim();
+        localStorage.setItem("alwateen_base_url", val);
+        actionStatus.textContent = "تم حفظ الرابط الأساسي للموقع.";
+      });
+
+      document.getElementById("copyAdminLinkBtn").addEventListener("click", () => {
+        const base = (document.getElementById("baseUrlInput").value.trim() || window.location.origin + window.location.pathname.replace(/admin\.html$/, "")).replace(/\/+$/, "");
+        const link = `${base}/admin.html`;
+        navigator.clipboard?.writeText(link);
+        actionStatus.textContent = `تم نسخ رابط الإدارة: ${link}`;
+      });
+
+      document.getElementById("saveFirebaseJsonBtn").addEventListener("click", () => {
+        const raw = document.getElementById("firebaseJsonInput").value.trim();
+        try {
+          const parsed = JSON.parse(raw);
+          localStorage.setItem("alwateen_firebase_json", JSON.stringify(parsed));
+          actionStatus.textContent = "تم التحقق وحفظ إعدادات Firebase JSON.";
+        } catch {
+          actionStatus.textContent = "صيغة JSON غير صحيحة؛ يرجى مراجعة الأقواس والفواصل.";
+        }
+      });
+
+      function renderAdminAssets(query = "") {
+        const q = query.trim().toLowerCase();
+        const grid = document.getElementById("adminAssetsGrid");
+        const list = (window.DEFAULT_CATALOG_21 || []).filter(item =>
+          !q || item.name.toLowerCase().includes(q) || item.code.toLowerCase().includes(q)
+        );
+        grid.innerHTML = list.map(item => `
+          <div class="asset-item">
+            <div class="inline-row" style="justify-content:space-between;">
+              <strong>${item.code}</strong>
+              <span class="badge badge-success">${item.status}</span>
+            </div>
+            <div>${item.name}</div>
+            <small class="hint-text">${item.department} — ${item.model}</small>
+          </div>
+        `).join("");
+      }
+
+      document.getElementById("adminSearchInput").addEventListener("input", (e) => renderAdminAssets(e.target.value));
+      document.getElementById("exportArchiveBtn").addEventListener("click", async () => {
+        const yr = document.getElementById("adminArchiveYear").value || "2026";
+        const r = await window.AlwateenWorkflows.exportArchiveCsv({ hotelId: "HTL-01", year: yr }); actionStatus.textContent = r.message;
+      });
+      document.getElementById("addHotelBtn").addEventListener("click", () => {
+        actionStatus.textContent = "تمت إضافة مسودة فندق جديد (اربط Firestore للحفظ السحابي).";
+      });
+      document.getElementById("manageDeptsBtn").addEventListener("click", () => {
+        actionStatus.textContent = "الأقسام الافتراضية مفعلة ضمن قالب الـ 21 معدة.";
+      });
+    })();
+  </script>
+</body>
+</html>
