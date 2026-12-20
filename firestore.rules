@@ -12,16 +12,35 @@ service cloud.firestore {
       allow read: if isAdmin() || isHotelMember(hotelId);
       allow write: if isAdmin();
 
-      match /assets/{assetId} {
+      match /departments/{deptId} {
         allow read: if isAdmin() || isHotelMember(hotelId);
+        allow write: if isAdmin();
+      }
+
+      match /assets/{assetId} {
+        allow read: if true;
         allow create, delete: if isAdmin();
         allow update: if isAdmin() || isHotelMember(hotelId);
       }
 
+      match /maintenance_requests/{reqId} {
+        allow create: if true;
+        allow read, update, delete: if isAdmin() || isHotelMember(hotelId);
+      }
+
+      match /work_orders/{woId} {
+        allow read, create, update: if isAdmin() || isHotelMember(hotelId);
+        allow delete: if isAdmin();
+      }
+
       match /unlisted_parts_requests/{reqId} {
-        allow read: if isAdmin() || isHotelMember(hotelId);
-        allow create: if isAdmin() || isHotelMember(hotelId);
+        allow read, create: if isAdmin() || isHotelMember(hotelId);
         allow update, delete: if isAdmin();
+      }
+
+      match /notifications/{notifId} {
+        allow read, create, update: if isAdmin() || isHotelMember(hotelId);
+        allow delete: if isAdmin();
       }
     }
 
