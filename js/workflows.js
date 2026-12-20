@@ -1,5 +1,5 @@
 window.AlwateenWorkflows = {
-  deductedOrders: new Set(),
+  STORE_KEY: "alwateen_cmms_store_v3",
 
   getDb() {
     if (window.AlwateenFirebase && window.AlwateenFirebase.ready && window.AlwateenFirebase.db) {
@@ -8,203 +8,256 @@ window.AlwateenWorkflows = {
     return null;
   },
 
-  async seedHotelCatalogIfNeeded(hotelId, hotelName) {
-    const db = this.getDb();
-    const catalog = window.DEFAULT_CATALOG_21 || [];
-    if (!db) return { ok: false, offline: true, count: catalog.length };
-
-    const hotelRef = db.collection("hotels").doc(hotelId);
-    const snap = await hotelRef.get();
-    if (!snap.exists) {
-      await hotelRef.set({
-        code: hotelId,
-        name: hotelName || hotelId,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-    }
-
-    const batch = db.batch();
-    let added = 0;
-    for (const item of catalog) {
-      const assetRef = hotelRef.collection("assets").doc(item.code);
-      const aSnap = await assetRef.get();
-      if (!aSnap.exists) {
-        batch.set(assetRef, Object.assign({}, item, {
-          parts: [],
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }));
-        added++;
-      }
-    }
-    if (added > 0) await batch.commit();
-    return { ok: true, added };
+  loadStore() {
+    try {
+      const raw = localStorage.getItem(this.STORE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    const init = {
+      hotels: [
+        { code: "HTL-01", name: "دابل تري باي هيلتون مكه العزيزيه", city: "مكة المكرمة", pinTech: "1111", pinEng: "2222", pinHotel: "3333" }
+      ],
+      departments: JSON.parse(JSON.stringify(window.DEFAULT_DEPARTMENTS || [])),
+      assets: {
+        "HTL-01": JSON.parse(JSON.stringify(window.DEFAULT_CATALOG_21 || []))
+      },
+      requests: [],
+      workOrders: [],
+      comments: [],
+      unlistedRequests: [],
+      notifications: [
+        { id: "N-1", hotelId: "HTL-01", text: "مرحباً بك في نظام شركة الوتين للصيانة", read: false, at: new Date().toLocaleString("ar-SA") }
+      ]
+    };
+    this.saveStore(init);
+    return init;
   },
 
-  async submitQrMaintenanceRequest({ hotelId, assetCode, note }) {
-    const payload = {
+  saveStore(store) {
+    localStorage.setItem(this.STORE_KEY, JSON.stringify(store));
+  },
+
+  addNotification(hotelId, text) {
+    const s = this.loadStore();
+    s.notifications.unshift({
+      id: "N-" + Date.now(),
       hotelId: hotelId || "HTL-01",
+      text,
+      read: false,
+      at: new Date().toLocaleString("ar-SA")
+    });
+    this.saveStore(s);
+  },
+
+  getNotifications(hotelId) {
+    const s = this.loadStore();
+    return s.notifications.filter((n) => !hotelId || n.hotelId === hotelId);
+  },
+
+  markNotificationsRead(hotelId) {
+    const s = this.loadStore();
+    s.notifications.forEach((n) => {
+      if (!hotelId || n.hotelId === hotelId) n.read = true;
+    });
+    this.saveStore(s);
+  },
+
+  getHotels() {
+    return this.loadStore().hotels;
+  },
+
+  addHotel({ code, name, city }) {
+    const s = this.loadStore();
+    if (!code || !name) return { ok: false, message: "أدخل كود الفندق واسمه." };
+    if (s.hotels.some((h) => h.code === code)) return { ok: false, message: "كود الفندق موجود مسبقاً." };
+    s.hotels.push({ code, name, city: city || "مكة المكرمة", pinTech: "1111", pinEng: "2222", pinHotel: "3333" });
+    s.assets[code] = JSON.parse(JSON.stringify(window.DEFAULT_CATALOG_21 || []));
+    this.saveStore(s);
+    this.addNotification(code, `تمت إضافة فندق جديد: ${name} (${code}) مع 21 معدة افتراضية.`);
+    return { ok: true, message: `تمت إضافة الفندق ${name} (${code}) بنجاح.` };
+  },
+
+  getDepartments() {
+    return this.loadStore().departments;
+  },
+
+  addDepartment({ name, icon }) {
+    const s = this.loadStore();
+    if (!name) return { ok: false, message: "اكتب اسم القسم." };
+    const id = "dept_" + Date.now();
+    s.departments.push({ id, name, icon: icon || "🔧" });
+    this.saveStore(s);
+    return { ok: true, message: `تمت إضافة القسم: ${name}` };
+  },
+
+  deleteDepartment(deptId) {
+    const s = this.loadStore();
+    s.departments = s.departments.filter((d) => d.id !== deptId);
+    this.saveStore(s);
+    return { ok: true, message: "تم حذف القسم." };
+  },
+
+  getAssets(hotelId) {
+    const s = this.loadStore();
+    return s.assets[hotelId || "HTL-01"] || [];
+  },
+
+  addAsset(hotelId, asset) {
+    const s = this.loadStore();
+    const hId = hotelId || "HTL-01";
+    if (!s.assets[hId]) s.assets[hId] = [];
+    if (s.assets[hId].some((a) => a.code === asset.code)) {
+      return { ok: false, message: "كود المعدة موجود مسبقاً." };
+    }
+    s.assets[hId].push(Object.assign({ status: "تعمل", serial: "", photo: "", parts: [] }, asset));
+    this.saveStore(s);
+    this.addNotification(hId, `تمت إضافة معدة جديدة: ${asset.name} (${asset.code})`);
+    return { ok: true, message: `تمت إضافة المعدة ${asset.name} (${asset.code}).` };
+  },
+
+  deleteAsset(hotelId, assetCode) {
+    const s = this.loadStore();
+    const hId = hotelId || "HTL-01";
+    s.assets[hId] = (s.assets[hId] || []).filter((a) => a.code !== assetCode);
+    this.saveStore(s);
+    return { ok: true, message: `تم حذف المعدة ${assetCode}.` };
+  },
+
+  updateAssetStatus(hotelId, assetCode, status) {
+    const s = this.loadStore();
+    const hId = hotelId || "HTL-01";
+    const asset = (s.assets[hId] || []).find((a) => a.code === assetCode);
+    if (!asset) return { ok: false, message: "المعدة غير موجودة." };
+    asset.status = status;
+    this.saveStore(s);
+    this.addNotification(hId, `تغيير حالة ${asset.name} (${assetCode}) إلى: ${status}`);
+    return { ok: true, message: `تم تحديث حالة المعدة إلى: ${status}` };
+  },
+
+  addSparePart({ hotelId, assetCode, code, name, spec, stock }) {
+    const s = this.loadStore();
+    const hId = hotelId || "HTL-01";
+    const asset = (s.assets[hId] || []).find((a) => a.code === assetCode);
+    if (!asset) return { ok: false, message: "اختر معدة صحيحة." };
+    if (!Array.isArray(asset.parts)) asset.parts = [];
+    const existing = asset.parts.find((p) => p.code === code);
+    if (existing) {
+      existing.stock = Number(existing.stock || 0) + Number(stock || 0);
+      existing.name = name || existing.name;
+      existing.spec = spec || existing.spec || "";
+    } else {
+      asset.parts.push({ code, name, spec: spec || "", stock: Number(stock || 0) });
+    }
+    this.saveStore(s);
+    this.addNotification(hId, `إضافة/تحديث قطعة غيار ${name} (${code}) للمعدة ${assetCode}`);
+    return { ok: true, message: `تم حفظ القطعة ${name} (${code}) برصيد ${stock}.` };
+  },
+
+  submitQrMaintenanceRequest({ hotelId, assetCode, note, requester }) {
+    const s = this.loadStore();
+    const hId = hotelId || "HTL-01";
+    const req = {
+      id: "REQ-" + Date.now(),
+      hotelId: hId,
       assetCode,
       note,
-      source: "qr_visitor",
+      requester: requester || "زائر باركود",
       status: "pending",
-      createdAt: new Date().toISOString()
+      at: new Date().toLocaleString("ar-SA")
     };
-    const db = this.getDb();
-    if (!db) {
-      const queue = JSON.parse(localStorage.getItem("alwateen_qr_requests") || "[]");
-      queue.push(payload);
-      localStorage.setItem("alwateen_qr_requests", JSON.stringify(queue));
-      return { ok: true, offline: true, message: "تم حفظ البلاغ محلياً (اربط Firebase للمزامنة الفورية)." };
-    }
-    await db.collection("hotels").doc(payload.hotelId).collection("maintenance_requests").add(
-      Object.assign({}, payload, { createdAt: firebase.firestore.FieldValue.serverTimestamp() })
-    );
-    return { ok: true, offline: false, message: "تم رفع طلب الصيانة ومزامنته مع السحابة بنجاح." };
+    s.requests.unshift(req);
+    this.saveStore(s);
+    this.addNotification(hId, `طلب صيانة جديد للمعدة ${assetCode}: ${note}`);
+    return { ok: true, message: "تم رفع طلب الصيانة وإرسال إشعار للفندق والإدارة بنجاح." };
   },
 
-  async completeWorkOrder({ hotelId, workOrderId, assetCode, summary, partCode, qty, role }) {
-    if (!workOrderId) return { ok: false, message: "رقم أمر العمل مطلوب." };
-    const db = this.getDb();
+  closeRequest(reqId) {
+    const s = this.loadStore();
+    const req = s.requests.find((r) => r.id === reqId);
+    if (!req) return { ok: false, message: "الطلب غير موجود." };
+    req.status = "closed";
+    this.saveStore(s);
+    this.addNotification(req.hotelId, `تم إغلاق طلب الصيانة ${req.id} للمعدة ${req.assetCode}`);
+    return { ok: true, message: `تم إغلاق الطلب ${req.id}.` };
+  },
 
-    if (!db) {
-      if (this.deductedOrders.has(workOrderId)) {
-        return { ok: false, message: "تم إنهاء هذا الأمر وخصم المخزون مسبقاً (تم منع التكرار)." };
-      }
-      this.deductedOrders.add(workOrderId);
-      const stockNote = partCode ? ` وتم خصم (${qty}) من القطعة ${partCode}.` : "";
-      return { ok: true, offline: true, message: `تم إنهاء أمر العمل ${workOrderId} للمعدة ${assetCode} محلياً.${stockNote}` };
-    }
-
+  completeWorkOrder({ hotelId, workOrderId, assetCode, techName, maintType, summary, partCode, qty, role }) {
+    const s = this.loadStore();
     const hId = hotelId || "HTL-01";
-    const woRef = db.collection("hotels").doc(hId).collection("work_orders").doc(workOrderId);
-    const assetRef = db.collection("hotels").doc(hId).collection("assets").doc(assetCode);
-
-    try {
-      const result = await db.runTransaction(async (tx) => {
-        const woSnap = await tx.get(woRef);
-        if (woSnap.exists && woSnap.data().stockDeducted === true) {
-          return { duplicate: true };
-        }
-
-        let stockNote = "";
-        if (partCode && qty > 0) {
-          const assetSnap = await tx.get(assetRef);
-          const data = assetSnap.exists ? assetSnap.data() : {};
-          const parts = Array.isArray(data.parts) ? data.parts.slice() : [];
-          const idx = parts.findIndex((p) => p.code === partCode);
-          if (idx === -1) {
-            throw new Error("PART_NOT_FOUND");
-          }
-          const currentStock = Number(parts[idx].stock || 0);
-          if (currentStock < qty) {
-            throw new Error("INSUFFICIENT_STOCK");
-          }
-          parts[idx].stock = currentStock - qty;
-          tx.set(assetRef, { parts, lastMaintenanceSummary: summary, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-          stockNote = ` وتم خصم (${qty}) من القطعة ${partCode} (المتبقي: ${parts[idx].stock}).`;
-        } else {
-          tx.set(assetRef, { lastMaintenanceSummary: summary, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-        }
-
-        tx.set(woRef, {
-          workOrderId,
-          assetCode,
-          summary,
-          partCode: partCode || null,
-          qty: qty || 0,
-          role: role || "technician",
-          stockDeducted: true,
-          completedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
-
-        return { duplicate: false, stockNote };
-      });
-
-      if (result.duplicate) {
-        return { ok: false, message: "تم إنهاء هذا الأمر وخصم المخزون مسبقاً في Firestore (تم منع التكرار)." };
-      }
-      return { ok: true, message: `تم إنهاء أمر العمل ${workOrderId} للمعدة ${assetCode}.${result.stockNote}` };
-    } catch (err) {
-      if (err && err.message === "PART_NOT_FOUND") {
-        return { ok: false, message: "القطعة غير مدرجة ضمن المعدة؛ استخدم نموذج «طلب قطعة غيار غير مدرجة»." };
-      }
-      if (err && err.message === "INSUFFICIENT_STOCK") {
-        return { ok: false, message: "الرصيد بالمخزن غير كافٍ لإتمام الخصم." };
-      }
-      return { ok: false, message: `تعذر إتمام الخصم السحابي: ${err.message || err}` };
+    const woId = workOrderId || ("WO-" + Date.now());
+    if (s.workOrders.some((w) => w.workOrderId === woId && w.stockDeducted)) {
+      return { ok: false, message: "تم إنهاء هذا الأمر وخصم المخزون مسبقاً (تم منع التكرار)." };
     }
+    let stockNote = "";
+    if (partCode && qty > 0) {
+      const asset = (s.assets[hId] || []).find((a) => a.code === assetCode);
+      const part = asset && (asset.parts || []).find((p) => p.code === partCode);
+      if (!part) {
+        return { ok: false, message: "القطعة غير مدرجة بالمعدة؛ استخدم نموذج طلب قطعة غير مدرجة." };
+      }
+      if (Number(part.stock || 0) < qty) {
+        return { ok: false, message: "الرصيد بالمخزن غير كافٍ للخصم." };
+      }
+      part.stock = Number(part.stock) - Number(qty);
+      stockNote = ` وتم خصم (${qty}) من القطعة ${partCode} (المتبقي: ${part.stock}).`;
+    }
+    s.workOrders.unshift({
+      workOrderId: woId,
+      hotelId: hId,
+      assetCode,
+      techName: techName || role || "فني الصيانة",
+      maintType: maintType || "صيانة وقائية دورية",
+      summary,
+      partCode: partCode || "",
+      qty: qty || 0,
+      stockDeducted: true,
+      at: new Date().toLocaleString("ar-SA")
+    });
+    this.saveStore(s);
+    this.addNotification(hId, `تم إنجاز عمل صيانة (${maintType}) للمعدة ${assetCode}${stockNote}`);
+    return { ok: true, message: `تم حفظ سجل الصيانة ${woId} للمعدة ${assetCode}.${stockNote}` };
   },
 
-  async requestUnlistedPart({ hotelId, assetCode, name, spec, qty, role }) {
-    const payload = {
+  addComment({ hotelId, assetCode, author, text }) {
+    const s = this.loadStore();
+    s.comments.unshift({
+      id: "C-" + Date.now(),
       hotelId: hotelId || "HTL-01",
+      assetCode,
+      author: author || "فني",
+      text,
+      at: new Date().toLocaleString("ar-SA")
+    });
+    this.saveStore(s);
+    return { ok: true, message: "تمت إضافة الملاحظة." };
+  },
+
+  requestUnlistedPart({ hotelId, assetCode, name, spec, qty, role }) {
+    const s = this.loadStore();
+    const hId = hotelId || "HTL-01";
+    s.unlistedRequests.unshift({
+      id: "UP-" + Date.now(),
+      hotelId: hId,
       assetCode: assetCode || "",
       name,
       spec: spec || "",
       qty: Number(qty || 1),
       role: role || "technician",
       status: "pending",
-      createdAt: new Date().toISOString()
-    };
-    const db = this.getDb();
-    if (!db) {
-      return { ok: true, offline: true, message: `تم تسجيل طلب قطعة غير مدرجة محلياً: ${name} (${payload.qty}).` };
-    }
-    await db.collection("hotels").doc(payload.hotelId).collection("unlisted_parts_requests").add(
-      Object.assign({}, payload, { createdAt: firebase.firestore.FieldValue.serverTimestamp() })
-    );
-    return { ok: true, message: `تم إرسال طلب قطعة غير مدرجة إلى السحابة: ${name} (${payload.qty}).` };
-  },
-
-  async addSparePart({ hotelId, assetCode, code, name, stock }) {
-    const db = this.getDb();
-    const hId = hotelId || "HTL-01";
-    const aCode = assetCode || "EQ-01";
-    if (!db) {
-      return { ok: true, offline: true, message: `تمت إضافة القطعة ${name} (${code}) محلياً برصيد ${stock}.` };
-    }
-    const assetRef = db.collection("hotels").doc(hId).collection("assets").doc(aCode);
-    await db.runTransaction(async (tx) => {
-      const snap = await tx.get(assetRef);
-      const data = snap.exists ? snap.data() : {};
-      const parts = Array.isArray(data.parts) ? data.parts.slice() : [];
-      const idx = parts.findIndex((p) => p.code === code);
-      if (idx >= 0) {
-        parts[idx].stock = Number(parts[idx].stock || 0) + Number(stock || 0);
-        parts[idx].name = name || parts[idx].name;
-      } else {
-        parts.push({ code, name, stock: Number(stock || 0) });
-      }
-      tx.set(assetRef, { parts, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      at: new Date().toLocaleString("ar-SA")
     });
-    return { ok: true, message: `تمت إضافة/تحديث القطعة ${name} (${code}) في Firestore برصيد ${stock}.` };
+    this.saveStore(s);
+    this.addNotification(hId, `طلب قطعة غير مدرجة: ${name} (${qty}) للمعدة ${assetCode}`);
+    return { ok: true, message: `تم إرسال طلب قطعة غير مدرجة: ${name} (${qty}).` };
   },
 
-  async exportArchiveCsv({ hotelId, year }) {
+  exportArchiveCsv({ hotelId, year }) {
     const hId = hotelId || "HTL-01";
     const yr = year || "2026";
-    let rows = (window.DEFAULT_CATALOG_21 || []).map((a) => [a.code, a.name, a.model, a.department, a.status]);
-
-    const db = this.getDb();
-    if (db) {
-      const snap = await db.collection("hotels").doc(hId).collection("assets").get();
-      if (!snap.empty) {
-        rows = snap.docs.map((d) => {
-          const a = d.data();
-          return [a.code || d.id, a.name || "", a.model || "", a.department || "", a.status || ""];
-        });
-        await db.collection("archives").doc(hId).collection(String(yr)).doc("snapshot").set({
-          year: String(yr),
-          exportedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          totalAssets: rows.length
-        });
-      }
-    }
-
+    const rows = this.getAssets(hId).map((a) => [a.code, a.name, a.model, a.department, a.status]);
     const header = ["Code", "Name", "Model", "Department", "Status"];
-    const csv = [header, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("
-");
-    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+    const csv = [header, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
