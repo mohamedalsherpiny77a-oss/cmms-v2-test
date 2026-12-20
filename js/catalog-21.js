@@ -1,0 +1,23 @@
+window.DEFAULT_CATALOG_21 = [
+  { code: "EQ-01", name: "فرن كومبي ستيمر 10 صواني", model: "RATIONAL SCC", department: "المطبخ الرئيسي", status: "تعمل", photo: "" },
+  { code: "EQ-02", name: "غسالة أطباق تجارية هوبرت", model: "HOBART AMX", department: "قسم الاستيوارد", status: "تعمل", photo: "" },
+  { code: "EQ-03", name: "قلاية بطاطس مزدوجة كهربائية", model: "OZTI OSOEF 8090", department: "المطبخ الساخن", status: "تعمل", photo: "" },
+  { code: "EQ-04", name: "جريل مسطح كهربائي (Fry-Top)", model: "OZTI FRY-TOP", department: "المطبخ الساخن", status: "تعمل", photo: "" },
+  { code: "EQ-05", name: "حلة طبخ قلابه كهربائية", model: "OZTI OKTEID 150", department: "المطبخ الرئيسي", status: "تعمل", photo: "" },
+  { code: "EQ-06", name: "مربع أرز ستانلس ستيل", model: "RW-PRO 2026", department: "قسم الأرز", status: "تعمل", photo: "" },
+  { code: "EQ-07", name: "فرن بيتزا كهربائي دورين", model: "IP GROUP STAR 60", department: "المخبز والبيتزا", status: "تعمل", photo: "" },
+  { code: "EQ-08", name: "فرادة / مقطعة عجين", model: "VITELLA SPA M 36", department: "المخبز والحلواني", status: "تعمل", photo: "" },
+  { code: "EQ-09", name: "ميكروويف تجاري ثقيل", model: "MENUMASTER 2100W", department: "البوفيه / التسخين", status: "تعمل", photo: "" },
+  { code: "EQ-10", name: "عجانة مخبز صناعية 60 لتر", model: "SINMAG SM-60", department: "المخبز والحلواني", status: "تعمل", photo: "" },
+  { code: "EQ-11", name: "ثلاجة تبريد 4 أبواب ستانلس", model: "WILLIAMS-4D", department: "المطبخ البارد", status: "تعمل", photo: "" },
+  { code: "EQ-12", name: "فريزر تجميد أرضي (Walk-in)", model: "BITZER-4EC", department: "مستودع المجمدات", status: "تعمل", photo: "" },
+  { code: "EQ-13", name: "غلاية مياه ساخنة مركزية", model: "BUNN-PRO", department: "البوفيه والضيافة", status: "تعمل", photo: "" },
+  { code: "EQ-14", name: "ماكينة قهوة إسبريسو تجارية", model: "LA CIMBALI M27", department: "الكوفي شوب", status: "تعمل", photo: "" },
+  { code: "EQ-15", name: "بوتاجاز كهربائي 4 عيون", model: "OZTI 4-PLATE", department: "المطبخ الساخن", status: "تعمل", photo: "" },
+  { code: "EQ-16", name: "سخان بوفيه (Bain Marie)", model: "BM-PRO 4", department: "البوفيه الساخن", status: "تعمل", photo: "" },
+  { code: "EQ-17", name: "غسالة ملابس صناعية 50 كجم", model: "PRIMUS-50", department: "المغسلة المركزية", status: "تعمل", photo: "" },
+  { code: "EQ-18", name: "مجفف ملابس بخاري كهربائي", model: "PRIMUS-DX", department: "المغسلة المركزية", status: "تعمل", photo: "" },
+  { code: "EQ-19", name: "مكبس كوي بخاري صناعي", model: "PRESS-PRO", department: "المغسلة المركزية", status: "تعمل", photo: "" },
+  { code: "EQ-20", name: "شفاط وهود مطبخ مركزي", model: "EXH-5HP", department: "المطبخ الرئيسي", status: "تعمل", photo: "" },
+  { code: "EQ-21", name: "لوحة تحكم كهربائية رئيسية للمطبخ", model: "MDP-KITCHEN", department: "غرفة الكهرباء", status: "تعمل", photo: "" }
+];
