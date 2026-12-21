@@ -4,283 +4,1107 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>شركة الوتين للصيانة | نظام إدارة صيانة الفنادق الذكي</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
-  <link rel="stylesheet" href="css/theme.css" />
-  <link rel="stylesheet" href="css/print.css" media="print" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- QR Code Generator Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- SheetJS (XLSX) for Structured Multi-Sheet Excel Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Firebase Compat SDKs for Live Cloud Sync -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand-mini">
-        <div class="logo-mini" id="topLogoMini">الوتين</div>
-        <div class="lang-switch">
-          <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
-          <button type="button" class="lang-btn" data-lang="en">English</button>
-          <button type="button" class="lang-btn" data-lang="ur">اردو</button>
-        </div>
-      </div>
-      <div class="global-search-bar">
-        <input id="globalSearchInput" type="search" placeholder="بحث في كل المعدات (اسم أو كود EQ-01)..." autocomplete="off" />
-        <div id="globalSearchResults" class="search-dropdown" hidden></div>
-      </div>
-      <div class="inline-row">
-        <button type="button" id="installPwaBtn" class="btn btn-outline btn-sm">تثبيت التطبيق على الهاتف / الكمبيوتر</button>
-        <div class="notif-wrap">
-          <button type="button" id="notifBellBtn" class="bell-btn" aria-label="الإشعارات">
-            🔔 <span id="notifBadge" class="bell-badge">0</span>
-          </button>
-          <div id="notifPanel" class="notif-panel" hidden></div>
-        </div>
-      </div>
-    </header>
 
-    <!-- View 1: Welcome -->
-    <main id="welcomeView" class="card welcome-card">
-      <div class="brand-header">
-        <div class="logo-badge" id="welcomeLogoBadge">الوتين</div>
-        <p class="subtitle-accent" data-i18n="ownerLabel">مالك الموقع وشركة الصيانة</p>
-        <h1 class="brand-title" id="welcomeCompanyName" data-i18n="companyName">شركة الوتين</h1>
-        <p class="brand-desc" data-i18n="systemTitle">نظام إدارة صيانة معدات المطابخ والمغاسل للفنادق</p>
-      </div>
-      <section>
-        <label class="hint-text" data-i18n="chooseRole">اختر الصلاحية للدخول:</label>
-        <div class="role-grid">
-          <button type="button" class="role-btn active" data-role="technician" data-i18n="roleTech">الفني</button>
-          <button type="button" class="role-btn" data-role="engineer" data-i18n="roleEng">المهندس</button>
-          <button type="button" class="role-btn" data-role="hotel" data-i18n="roleHotel">إدارة الفندق</button>
-        </div>
-      </section>
-      <form id="loginForm">
-        <div class="field-group">
-          <label for="hotelCodeInput" data-i18n="hotelCodeLabel">كود الفندق:</label>
-          <input id="hotelCodeInput" type="text" value="HTL-01" required />
-          <small id="hotelNameHint" class="hint-text">دابل تري باي هيلتون مكه العزيزيه (HTL-01)</small>
-        </div>
-        <div class="field-group">
-          <label for="hotelPinInput" data-i18n="hotelPinLabel">الرقم السري للفندق (4 أرقام):</label>
-          <div class="password-wrap">
-            <input id="hotelPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required />
-            <button type="button" id="togglePinBtn" class="icon-btn">👁</button>
-          </div>
-        </div>
-        <div class="row-actions">
-          <label class="checkbox-wrap">
-            <input id="rememberSession" type="checkbox" checked />
-            <span data-i18n="rememberSession">حفظ الجلسة تلقائياً</span>
-          </label>
-          <button type="button" id="enableNotifBtn" class="btn btn-outline btn-sm">تفعيل الإشعارات</button>
-        </div>
-        <button type="submit" class="btn btn-success btn-block" data-i18n="loginBtn">تسجيل الدخول</button>
-        <button type="button" id="openQrScannerBtn" class="btn btn-secondary btn-block">مسح الباركود (QR) بالكاميرا</button>
-      </form>
-      <p id="loginStatus" class="status-msg" role="status"></p>
-    </main>
-
-    <!-- View 2: QR Locked Visitor Card -->
-    <section id="qrAssetView" class="card qr-card" hidden>
-      <div class="inline-row" style="justify-content:space-between; margin-bottom:10px;">
-        <span class="badge badge-info" id="qrAssetCode">EQ-01</span>
-        <span class="badge badge-success" id="qrAssetStatus">تعمل</span>
-      </div>
-      <div class="asset-photo-box"><span id="qrAssetPhotoFallback">صورة المعدة</span></div>
-      <h2 id="qrAssetName">فرن كومبي ستيمر 10 صواني</h2>
-      <ul class="asset-meta">
-        <li><strong>الفندق:</strong> <span id="qrHotelName">دابل تري باي هيلتون مكه العزيزيه</span></li>
-        <li><strong>القسم / الموقع:</strong> <span id="qrAssetDept">المطبخ الرئيسي</span></li>
-        <li><strong>الموديل:</strong> <span id="qrAssetModel">RATIONAL SCC</span></li>
-      </ul>
-      <form id="qrRequestForm" class="inline-form">
-        <label for="qrIssueNote">وصف العطل أو الطلب:</label>
-        <textarea id="qrIssueNote" rows="3" placeholder="اكتب وصفاً مختصراً للمشكلة..." required></textarea>
-        <button type="submit" class="btn btn-success btn-block">رفع طلب صيانة</button>
-      </form>
-      <button type="button" id="qrBackToWelcomeBtn" class="btn btn-outline btn-block">رجوع للصفحة الترحيبية</button>
-      <p id="qrRequestStatus" class="status-msg" role="status"></p>
-    </section>
-
-    <!-- View 3: Departments Grid -->
-    <section id="deptsView" class="workspace" hidden>
-      <div class="workspace-head card">
+  <!-- TOP BAR (Visible inside Hotel / Machine / Admin Views) -->
+  <header id="main-topbar" class="topbar hidden">
+    <div class="topbar-inner">
+      <div class="brand-cluster">
+        <div id="topbar-company-logo" class="logo-box" style="width:50px;height:50px;border-color:rgba(56,189,248,0.5);">شركة</div>
         <div>
-          <h2 id="wsTitle">أقسام المعدات</h2>
-          <p id="wsSub" class="hint-text"></p>
-        </div>
-        <div class="inline-row">
-          <button type="button" id="openHotelPinsBtn" class="btn btn-secondary btn-sm" hidden>أرقام الدخول (PIN)</button>
-          <button type="button" id="printHotelReportBtn" class="btn btn-warning btn-sm">تقرير الحالة العامة للفندق</button>
-          <button type="button" id="logoutBtn" class="btn btn-outline btn-sm">خروج / تبديل الدور</button>
-        </div>
-      </div>
-      <div id="deptCardsGrid" class="dept-grid"></div>
-    </section>
-
-    <!-- View 4: Equipment Cards in Selected Department -->
-    <section id="deptAssetsView" class="workspace" hidden>
-      <div class="workspace-head card">
-        <div class="inline-row">
-          <button type="button" id="backToDeptsBtn" class="btn btn-secondary btn-sm">← العودة لكل الأقسام</button>
-          <h2 id="selectedDeptTitle" style="margin:0;">معدات المطبخ</h2>
-        </div>
-      </div>
-      <div id="deptAssetsGrid" class="asset-list"></div>
-    </section>
-
-    <!-- View 5: Single Equipment Detail with Quick Dept/Asset Switchers -->
-    <section id="assetDetailView" class="workspace" hidden>
-      <div class="card">
-        <div class="inline-row" style="margin-bottom:10px;">
-          <button type="button" id="backToDeptAssetsBtn" class="btn btn-secondary btn-sm">← العودة للأقسام</button>
-          <select id="quickDeptSelect" style="flex:1;min-width:180px;"></select>
-          <select id="quickAssetSelect" style="flex:1;min-width:220px;"></select>
-        </div>
-        <div class="workspace-head">
-          <div>
-            <h2 id="detailAssetName" style="margin:4px 0;">فرن كومبي ستيمر 10 صواني</h2>
-            <p id="detailAssetMeta" class="hint-text"></p>
+          <div id="topbar-company-name" class="topbar-company-hero">شركة الوتين للصيانة</div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:3px;">
+            <div id="topbar-hotel-logo" class="logo-box" style="width:24px;height:24px;border-radius:6px;font-size:0.65rem;">فندق</div>
+            <div id="topbar-hotel-name" style="font-weight: 800; font-size: 0.9rem; color: #cbd5e1;">اسم الفندق</div>
           </div>
-          <span id="detailAssetStatusBadge" class="badge badge-success">تعمل</span>
-        </div>
-        <div class="status-pills">
-          <button type="button" class="status-pill ok" data-status="تعمل">• تعمل</button>
-          <button type="button" class="status-pill warn" data-status="تحت الصيانة / متابعة">• تحت الصيانة / متابعة</button>
-          <button type="button" class="status-pill down" data-status="لا تعمل / متوقفة">• لا تعمل / متوقفة</button>
         </div>
       </div>
 
-      <div class="tab-bar">
-        <button type="button" class="tab-btn active" data-dtab="partsTab">قطع الغيار والمكونات</button>
-        <button type="button" class="tab-btn" data-dtab="requestsTab">طلبات الصيانة والقطع</button>
-        <button type="button" class="tab-btn" data-dtab="logTab">سجل الصيانة والتعليقات</button>
-      </div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <!-- Language Switcher -->
+        <div class="lang-switcher" title="Language / اللغة / زبان">
+          <button type="button" class="lang-btn active" id="lang-btn-ar" onclick="setAppLanguage('ar')">عربي</button>
+          <button type="button" class="lang-btn" id="lang-btn-en" onclick="setAppLanguage('en')">English</button>
+          <button type="button" class="lang-btn" id="lang-btn-ur" onclick="setAppLanguage('ur')">اردو</button>
+        </div>
 
-      <div id="partsTab" class="card dtab-panel">
-        <h3>قطع الغيار المعتمدة للمعدة</h3>
-        <div id="detailPartsGrid" class="parts-grid"></div>
-        <div id="hotelOnlyAddPart" style="margin-top:14px;" hidden>
-          <h4>إضافة قطعة غيار جديدة (خاص بإدارة الفندق)</h4>
-          <form id="addSparePartForm" class="inline-row">
-            <input id="newPartCode" type="text" placeholder="رقم القطعة" style="max-width:140px" required />
-            <input id="newPartName" type="text" placeholder="اسم القطعة" style="flex:1;min-width:180px" required />
-            <input id="newPartStock" type="number" min="0" value="1" style="max-width:90px" required />
-            <button type="submit" class="btn btn-warning btn-sm">إضافة قطعة</button>
-          </form>
+        <span id="role-badge" class="badge badge-operational">الدور الحالي</span>
+
+        <!-- Hotel Admin Self-Service Settings (Hotel Admin Only) -->
+        <button id="btn-hotel-mgmt-settings" class="btn btn-primary btn-sm hidden" onclick="openHotelMgmtModal()">
+          ⚙️ إعدادات الفندق وPIN
+        </button>
+
+        <!-- Summary Report Button (Engineer / Hotel Admin / Company Admin) -->
+        <button id="btn-hotel-summary-report" class="btn btn-amber btn-sm hidden" onclick="openHotelSummaryReport()">
+          📊 تقرير الحالة العامة للفندق
+        </button>
+
+        <!-- Notification Bell (Technician / Engineer / Hotel Admin / Company Admin) -->
+        <div id="notification-bell-box" class="bell-wrapper hidden">
+          <button id="bell-trigger-btn" class="bell-btn" onclick="toggleBellDropdown(event)" title="تنبيهات طلبات الصيانة وقطع الغيار">
+            🔔
+            <span id="bell-count-badge" class="bell-badge hidden">0</span>
+          </button>
+          <div id="bell-dropdown-menu" class="bell-dropdown hidden">
+            <div style="padding: 12px 14px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+              <strong id="bell-header-title" style="font-size: 0.9rem;">🔔 طلبات الصيانة وقطع الغيار</strong>
+              <span id="bell-subtitle" style="font-size: 0.75rem; color: var(--text-muted);">المعلقة</span>
+            </div>
+            <div id="bell-items-list" style="max-height: 310px; overflow-y: auto; padding: 8px;"></div>
+          </div>
+        </div>
+
+        <button id="btn-logout-role" class="btn btn-outline btn-sm" onclick="logoutPersistentSession()">🚪 خروج / تبديل الدور</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="container">
+
+    <!-- ================= 0. DEFAULT CENTERED COMPANY LOGIN SCREEN ================= -->
+    <section id="view-app-login" style="max-width: 520px; margin: 20px auto;">
+      <!-- Top Utility Strip: Install PWA + Language Switcher -->
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+        <button type="button" id="btn-install-pwa-main" class="btn btn-outline btn-sm" style="border-color: rgba(56,189,248,0.45); color: #38bdf8;" onclick="handleInstallAppClick()">
+          📲 تثبيت التطبيق على الهاتف / الكمبيوتر
+        </button>
+        <div class="lang-switcher">
+          <button type="button" class="lang-btn active" id="lang-btn-app-ar" onclick="setAppLanguage('ar')">عربي</button>
+          <button type="button" class="lang-btn" id="lang-btn-app-en" onclick="setAppLanguage('en')">English</button>
+          <button type="button" class="lang-btn" id="lang-btn-app-ur" onclick="setAppLanguage('ur')">اردو</button>
         </div>
       </div>
 
-      <div id="requestsTab" class="card dtab-panel" hidden>
-        <h3>طلب قطعة غيار غير مدرجة</h3>
-        <form id="unlistedPartForm" class="inline-form">
-          <input id="unlistedPartName" type="text" placeholder="اسم القطعة المطلوبة" required />
-          <input id="unlistedPartSpec" type="text" placeholder="المواصفات (فولت / موديل / مقاس)" />
-          <input id="unlistedPartQty" type="number" min="1" value="1" required />
-          <button type="submit" class="btn btn-info btn-block">إرسال طلب قطعة غير مدرجة</button>
-        </form>
-        <div id="assetRequestsList" style="margin-top:12px;"></div>
-      </div>
+      <div class="card" style="padding: 26px 22px;">
+        <!-- (1) Centered Company Logo Box & Gradient Title -->
+        <div style="text-align: center; padding-bottom: 18px; border-bottom: 1px solid var(--border-color); margin-bottom: 18px;">
+          <div id="app-login-company-logo" class="logo-box" style="width: 82px; height: 82px; border-radius: 20px; margin: 0 auto 12px; border-color: rgba(56,189,248,0.6); font-size: 1.2rem; box-shadow: 0 8px 24px rgba(14,165,233,0.22);">
+            شركة
+          </div>
+          <div id="lbl-app-company-owner" style="font-size: 0.8rem; color: #38bdf8; font-weight: 800;">مالك الموقع وشركة الصيانة</div>
+          <h1 id="app-login-company-name" class="company-hero-title" style="font-size: 1.72rem; margin-top: 2px;">شركة الوتين للصيانة</h1>
+          <p id="lbl-app-login-sub" style="font-size: 0.84rem; color: var(--text-muted); margin-top: 4px;">
+            نظام إدارة صيانة معدات المطابخ والمغاسل للفنادق
+          </p>
+        </div>
 
-      <div id="logTab" class="card dtab-panel" hidden>
-        <div class="workspace-grid">
-          <div>
-            <h3>تسجيل عمل صيانة منجز</h3>
-            <form id="completeWorkForm" class="inline-form">
-              <input id="woIdInput" type="text" placeholder="رقم أمر العمل (اختياري)" />
-              <input id="woTechNameInput" type="text" placeholder="اسم الفني المنفذ" required />
-              <select id="woMaintTypeInput">
-                <option value="صيانة وقائية دورية">صيانة وقائية دورية</option>
-                <option value="إصلاح عطل طارئ">إصلاح عطل طارئ</option>
-                <option value="استبدال قطعة غيار">استبدال قطعة غيار</option>
-                <option value="فحص ومعايرة">فحص ومعايرة</option>
-              </select>
-              <div id="woReplacePartWrap" class="inline-row" hidden>
-                <input id="woPartCodeInput" type="text" placeholder="كود القطعة المستبدلة" style="flex:1" />
-                <input id="woPartQtyInput" type="number" min="1" value="1" style="max-width:90px" />
+        <!-- (2) 3-Button Role Selector -->
+        <div style="margin-bottom: 16px;">
+          <label id="lbl-app-role-select" style="text-align: center; margin-bottom: 8px;">اختر الصلاحية للدخول:</label>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+            <button type="button" id="app-role-btn-technician" class="btn btn-primary btn-sm" style="padding: 10px 8px;" onclick="selectAppLoginRole('technician')">🔧 الفني</button>
+            <button type="button" id="app-role-btn-responsible" class="btn btn-outline btn-sm" style="padding: 10px 8px;" onclick="selectAppLoginRole('responsible')">👷‍♂️ المهندس</button>
+            <button type="button" id="app-role-btn-hotel_admin" class="btn btn-outline btn-sm" style="padding: 10px 8px;" onclick="selectAppLoginRole('hotel_admin')">🏨 إدارة الفندق</button>
+          </div>
+        </div>
+
+        <!-- (3) Hotel Code Input with Live Matched Hotel Name Badge & 4-Digit PIN Password with Eye Toggle -->
+        <div id="app-hotel-fields-box">
+          <div style="margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap;">
+              <label id="lbl-app-hotel-code" for="app-hotel-code-input" style="margin: 0;">كود الفندق:</label>
+              <span id="app-hotel-matched-name" class="badge badge-operational" style="font-size: 0.76rem; padding: 2px 10px;">
+                فندق الصفوة المكي (HTL-01)
+              </span>
+            </div>
+            <input type="text" id="app-hotel-code-input" list="app-hotels-datalist" placeholder="مثال: HTL-01" style="font-weight: 800; text-transform: uppercase; text-align: center; letter-spacing: 1px;" oninput="onAppHotelCodeInput()">
+            <datalist id="app-hotels-datalist"></datalist>
+          </div>
+
+          <div style="margin-bottom: 14px;">
+            <label id="lbl-app-pin" for="app-hotel-pin-input">الرقم السري للفندق (4 أرقام):</label>
+            <div style="position: relative; display: flex; align-items: center;">
+              <input type="password" id="app-hotel-pin-input" maxlength="8" placeholder="••••" style="text-align: center; letter-spacing: 6px; font-weight: 900; font-size: 1.05rem; padding-left: 42px; padding-right: 42px;" onkeydown="if(event.key==='Enter') submitAppLogin()">
+              <button type="button" onclick="togglePasswordVisibility('app-hotel-pin-input', this)" style="position: absolute; left: 12px; background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 1.05rem;" title="إظهار / إخفاء الرقم السري">👁</button>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- Locked Scanned QR Machine Card (Shown ONLY when a single machine QR is scanned) -->
+        <div id="qr-scanned-machine-card" class="hidden" style="background:#0b1220;border:1px solid rgba(245,158,11,0.45);border-radius:14px;padding:14px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <span id="qr-card-badge-txt" style="font-size:0.78rem;font-weight:800;color:#fbbf24;">📌 المعدة المحددة عبر مسح الباركود (QR) فقط</span>
+            <button type="button" id="qr-card-clear-btn" class="btn btn-outline btn-sm" style="padding:3px 9px;font-size:0.74rem;" onclick="clearScannedQrMachine()">إلغاء تحديد المعدة</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:54px;height:54px;border-radius:11px;background:#1e293b;display:flex;align-items:center;justify-content:center;font-size:1.5rem;overflow:hidden;flex-shrink:0;">
+                <img id="qr-card-asset-img" src="" alt="" class="hidden" style="width:100%;height:100%;object-fit:cover;">
+                <span id="qr-card-asset-emoji">⚙️</span>
               </div>
-              <textarea id="woSummaryInput" rows="3" placeholder="تفاصيل الإصلاح وقطع الغيار المستخدمة..." required></textarea>
-              <button type="submit" class="btn btn-success btn-block">حفظ في سجل الصيانة</button>
-            </form>
+              <div>
+                <div id="qr-card-asset-name" style="font-weight:900;font-size:0.98rem;">اسم المعدة</div>
+                <div id="qr-card-asset-code" style="font-size:0.78rem;color:#38bdf8;font-weight:800;">الكود: -</div>
+                <div id="qr-card-asset-meta" style="font-size:0.75rem;color:var(--text-muted);">القسم: - • الموديل: -</div>
+                <div id="qr-card-asset-extra" style="font-size:0.73rem;color:#94a3b8;">الرقم التسلسلي: - • القدرة: -</div>
+              </div>
+            </div>
+            <span id="qr-card-asset-status" class="badge badge-operational">● تعمل</span>
           </div>
-          <div>
-            <h3>إضافة ملاحظة أو تعليق متابعة</h3>
-            <form id="commentForm" class="inline-form">
-              <input id="commentAuthorInput" type="text" placeholder="الاسم" required />
-              <textarea id="commentTextInput" rows="3" placeholder="اكتب ملاحظتك هنا..." required></textarea>
-              <button type="submit" class="btn btn-secondary btn-block">إضافة تعليق</button>
-            </form>
-          </div>
+          <button type="button" id="qr-card-maint-btn" class="btn btn-amber btn-block btn-sm" style="padding:10px;" onclick="openScannedQrMaintModal()">
+            🚨 إرسال طلب صيانة لهذه المعدة فقط
+          </button>
         </div>
-        <div id="assetWorkLogList" style="margin-top:14px;"></div>
-        <div id="assetCommentsList" style="margin-top:10px;"></div>
+
+        <!-- Session Persistence & Notifications Strip -->
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; background: #0b1220; padding: 9px 12px; border-radius: 11px; border: 1px solid var(--border-color);">
+          <label style="display: inline-flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; color: #e2e8f0; font-size: 0.8rem;">
+            <input type="checkbox" id="app-remember-me" checked style="width: 16px; height: 16px;">
+            <span id="lbl-app-remember">حفظ الجلسة تلقائياً</span>
+          </label>
+          <button type="button" id="btn-app-notif-perm" class="btn btn-outline btn-sm" style="padding: 4px 10px; font-size: 0.76rem;" onclick="enablePhoneNotificationsExplicitly()">🔔 تفعيل الإشعارات</button>
+        </div>
+
+        <div id="app-login-error" style="color: #f87171; font-size: 0.84rem; font-weight: 700; margin-bottom: 10px; text-align: center; display: none;">
+          كود الفندق أو الرقم السري غير صحيح.
+        </div>
+
+        <!-- (4) Emerald Login Button -->
+        <button type="button" id="btn-app-login-submit" class="btn btn-emerald btn-block" style="padding: 13px; font-size: 1.02rem;" onclick="submitAppLogin()">
+          تسجيل الدخول
+        </button>
+
+        <!-- (5) Bottom QR Barcode / Equipment Portal Button -->
+        <div style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border-color); text-align: center;">
+          <button type="button" id="btn-open-qr-portal-from-app" class="btn btn-outline btn-block" style="padding: 11px; border-color: rgba(56,189,248,0.45); color: #38bdf8;" onclick="openCameraQrScannerModal()">
+            📷 مسح الباركود (QR) بالكاميرا
+          </button>
+        </div>
       </div>
-      <p id="wsStatus" class="status-msg" role="status"></p>
     </section>
 
-    <!-- Hotel PIN Modal (Hotel Manager Role) -->
-    <div id="hotelPinsModal" class="modal" hidden>
-      <div class="modal-box card">
-        <div class="modal-head">
-          <h3>تعديل أرقام الدخول (PIN) للفندق</h3>
-          <button type="button" id="closeHotelPinsBtn" class="icon-btn">✕</button>
+    <!-- ================= 1. WELCOME PORTAL (QR SCAN LANDING) ================= -->
+    <section id="view-welcome" class="hidden" style="max-width: 680px; margin: 14px auto;">
+      <!-- Top Bar: Return to Hotel Code Login + Direct PWA Install + Language Switcher -->
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="btn-back-to-code-login" class="btn btn-primary btn-sm" onclick="backToCompanyCodeLogin()">
+            ⬅ العودة لتسجيل الدخول بكود الفندق
+          </button>
+          <button type="button" id="btn-install-pwa" class="btn btn-outline btn-sm" style="border-color: rgba(56,189,248,0.45); color: #38bdf8;" onclick="handleInstallAppClick()">
+            📲 تثبيت التطبيق
+          </button>
         </div>
-        <form id="hotelPinsForm" class="inline-form" style="margin-top:10px;">
-          <label>PIN الفني:</label><input id="hpPinTech" maxlength="4" />
-          <label>PIN المهندس:</label><input id="hpPinEng" maxlength="4" />
-          <label>PIN إدارة الفندق:</label><input id="hpPinHotel" maxlength="4" />
-          <button type="submit" class="btn btn-success btn-block">حفظ أرقام الدخول</button>
-        </form>
-      </div>
-    </div>
-
-    <!-- QR Scanner Modal with Capture + Restart -->
-    <div id="qrModal" class="modal" hidden>
-      <div class="modal-box card">
-        <div class="modal-head">
-          <h3>مسح باركود المعدة (QR) بالكاميرا</h3>
-          <button type="button" id="closeQrModalBtn" class="icon-btn">✕</button>
-        </div>
-        <p class="hint-text">وجه الكاميرا نحو ملصق الباركود، أو استخدم أزرار الالتقاط / إعادة التشغيل أو الإدخال اليدوي.</p>
-        <div class="scanner-preview">
-          <video id="qrVideo" autoplay playsinline muted></video>
-          <span id="scannerPlaceholder">جاري فتح الكاميرا...</span>
-        </div>
-        <div class="inline-row" style="margin-bottom:10px;">
-          <button type="button" id="captureQrBtn" class="btn btn-warning btn-sm" style="flex:1">التقاط صورة الباركود</button>
-          <button type="button" id="restartQrBtn" class="btn btn-secondary btn-sm" style="flex:1">إعادة تشغيل الكاميرا</button>
-        </div>
-        <div class="inline-row">
-          <input id="manualQrInput" type="text" placeholder="مثال: EQ-01 أو رابط QR" style="flex:1" />
-          <button type="button" id="confirmManualQrBtn" class="btn btn-success btn-sm">تأكيد</button>
+        <div class="lang-switcher">
+          <button type="button" class="lang-btn active" id="lang-btn-welcome-ar" onclick="setAppLanguage('ar')">عربي</button>
+          <button type="button" class="lang-btn" id="lang-btn-welcome-en" onclick="setAppLanguage('en')">English</button>
+          <button type="button" class="lang-btn" id="lang-btn-welcome-ur" onclick="setAppLanguage('ur')">اردو</button>
         </div>
       </div>
-    </div>
 
-    <!-- PWA Install Guide Modal -->
-    <div id="installModal" class="modal" hidden>
-      <div class="modal-box card">
-        <div class="modal-head">
-          <h3>تثبيت تطبيق شركة الوتين</h3>
-          <button type="button" id="closeInstallModalBtn" class="icon-btn">✕</button>
+      <div class="card">
+        <!-- Dual Branding Header (Site Owner & Maintenance Company + Hotel Underneath) -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); margin-bottom: 16px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div id="welcome-company-logo" class="logo-box" style="width:58px;height:58px;border-color:rgba(56,189,248,0.55);">شركة</div>
+            <div>
+              <div id="lbl-welcome-company" style="font-size: 0.78rem; color: #38bdf8; font-weight: 800;">مالك الموقع وشركة الصيانة</div>
+              <div id="welcome-company-name" class="company-hero-title">شركة الوتين للصيانة</div>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:5px;">
+                <div id="welcome-hotel-logo" class="logo-box" style="width:28px;height:28px;border-radius:7px;font-size:0.68rem;">فندق</div>
+                <div>
+                  <span id="welcome-hotel-name" style="font-weight: 800; font-size: 0.94rem; color: #e2e8f0;">فندق الصفوة</span>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);"> • <span id="welcome-hotel-city">مكة المكرمة</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <ul class="asset-meta">
-          <li><strong>أندرويد (Chrome):</strong> اضغط قائمة المتصفح (⋮) ثم «تثبيت التطبيق».</li>
-          <li><strong>آيفون (Safari):</strong> اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».</li>
-          <li><strong>الكمبيوتر:</strong> اضغط أيقونة التثبيت في شريط العنوان أعلى المتصفح.</li>
-        </ul>
-      </div>
-    </div>
 
-    <footer class="footer" id="siteFooter">
-      جميع الحقوق محفوظة لـ <a href="admin.html" class="admin-footer-link" title="بوابة الإدارة">إدارة</a> شركة الوتين للصيانة
-    </footer>
+        <!-- Custom Hotel Welcome Message -->
+        <div id="welcome-custom-msg" style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(14, 165, 233, 0.25); border-radius: 12px; padding: 12px 14px; font-size: 0.9rem; margin-bottom: 16px;">
+          مرحباً بك في بوابة الصيانة الذكية لمعدات المطابخ والمغاسل — امسح الباركود لمتابعة حالة المعدة أو طلب الصيانة.
+        </div>
+
+        <!-- Hotel & Scanned Asset Selector -->
+        <div class="grid-2" style="margin-bottom: 16px;">
+          <div>
+            <label id="lbl-welcome-hotel">الفندق الحالي:</label>
+            <select id="welcome-hotel-select" onchange="onWelcomeHotelChange()"></select>
+          </div>
+          <div>
+            <label id="lbl-welcome-asset">المعدة الممسوحة (QR):</label>
+            <select id="welcome-asset-select" onchange="onWelcomeAssetChange()"></select>
+          </div>
+        </div>
+
+        <!-- Scanned Asset Quick Preview -->
+        <div id="welcome-asset-preview" style="background: #0b1220; border: 1px solid var(--border-color); border-radius: 14px; padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="width: 60px; height: 60px; border-radius: 12px; background: #1e293b; display: flex; align-items: center; justify-content: center; font-size: 1.7rem; overflow: hidden;">
+              <img id="welcome-asset-img" src="" alt="" class="hidden" style="width:100%;height:100%;object-fit:cover;">
+              <span id="welcome-asset-emoji">⚙️</span>
+            </div>
+            <div>
+              <div id="welcome-asset-title" style="font-weight: 800; font-size: 1rem;">مربع أرز ستانلس</div>
+              <div id="welcome-asset-code-label" style="font-size: 0.8rem; color: var(--primary); font-weight: 700;">الكود: RW-01</div>
+              <div id="welcome-asset-meta-label" style="font-size: 0.78rem; color: var(--text-muted);">الموديل: - • القسم: -</div>
+            </div>
+          </div>
+          <span id="welcome-asset-status-badge" class="badge badge-operational">● تعمل</span>
+        </div>
+
+        <!-- Role 1: Visitor / Kitchen Staff (Strictly via Scanned Machine QR Only) -->
+        <div style="margin-bottom: 18px;">
+          <div id="visitor-qr-lock-notice" style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; border-radius: 11px; padding: 10px 12px; font-size: 0.82rem; font-weight: 700; margin-bottom: 10px; text-align: center;">
+            📷 دخول الزائر متاح فقط عبر مسح باركود المعدة (QR) — لا يُسمح بتحديد المعدات أو الفنادق يدوياً للزائر.
+          </div>
+          <button id="btn-enter-visitor" class="btn btn-emerald btn-block" style="padding: 14px; font-size: 1rem;" onclick="enterAsVisitor()">
+            <span id="visitor-btn-title">👤 دخول الزائر / موظف المطبخ (عبر باركود المعدة)</span>
+          </button>
+          <div id="visitor-btn-sub" style="text-align: center; font-size: 0.78rem; color: var(--text-muted); margin-top: 6px;">
+            دخول فوري بدون رقم سري عبر باركود المعدة الممسوح فقط • عرض حالة المعدة وإرسال طلب صيانة فقط
+          </div>
+        </div>
+
+        <!-- Role 2, 3 & 4: Technician, Engineer & Hotel Admin (Hotel PIN Required) -->
+        <div style="background: #0b1220; border: 1px solid var(--border-color); border-radius: 14px; padding: 16px;">
+          <div id="staff-login-heading" style="font-weight: 800; font-size: 0.95rem; margin-bottom: 12px;">🔐 دخول الفني، المهندس، وإدارة الفندق</div>
+          <div class="grid-2" style="align-items: end; gap: 12px;">
+            <div>
+              <label id="lbl-select-role">اختر الصلاحية:</label>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;">
+                <button type="button" id="btn-select-tech" class="btn btn-primary btn-sm" onclick="selectPinRole('technician')">🔧 الفني</button>
+                <button type="button" id="btn-select-resp" class="btn btn-outline btn-sm" onclick="selectPinRole('responsible')">👷‍♂️ المهندس</button>
+                <button type="button" id="btn-select-mgmt" class="btn btn-outline btn-sm" onclick="selectPinRole('hotel_admin')">🏨 إدارة الفندق</button>
+              </div>
+            </div>
+            <div>
+              <label id="lbl-pin-input">الرقم السري للفندق (4 أرقام):</label>
+              <div style="display: flex; gap: 8px;">
+                <input type="password" id="pin-input-field" maxlength="8" placeholder="••••" style="text-align: center; letter-spacing: 4px; font-weight: 900;" onkeydown="if(event.key==='Enter') verifyStaffPin()">
+                <button id="btn-pin-submit" class="btn btn-primary" onclick="verifyStaffPin()">دخول</button>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;font-size:0.78rem;color:#cbd5e1;">
+              <input type="checkbox" id="portal-remember-me" checked style="width:15px;height:15px;">
+              <span>حفظ الجلسة تلقائياً على هذا الجهاز</span>
+            </label>
+            <div id="pin-error-msg" style="color: #f87171; font-size: 0.82rem; font-weight: 700; display: none;">
+              الرقم السري غير صحيح لهذا الفندق.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+    <!-- ================= 1.5. BIG DEPARTMENT / SECTION ICONS VIEW ================= -->
+    <section id="view-sections" class="hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+        <div>
+          <h1 id="sections-view-title" style="font-size:1.38rem;font-weight:900;">🗂️ أقسام المعدات داخل الفندق</h1>
+          <div id="sections-view-subtitle" style="font-size:0.86rem;color:var(--text-muted);">اضغط على أي قسم لفتح المعدات التابعة له</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-sections-back-admin" class="btn btn-primary btn-sm hidden" onclick="showAdminDashboard()">⬅ العودة للوحة إدارة الشركة</button>
+          <button id="btn-sections-manage-cats" class="btn btn-amber btn-sm hidden" onclick="openManageCategoriesModal(currentHotelId)">🗂️ إدارة الأقسام</button>
+          <button id="btn-sections-refresh" class="btn btn-outline btn-sm" onclick="openHotelSectionsView(currentHotelId)">🔄 تحديث</button>
+        </div>
+      </div>
+
+      <!-- Step 1: Big Category Icon Cards -->
+      <div id="sections-cards-container" class="big-cat-grid"></div>
+
+      <!-- Step 2: Equipment inside selected Category (shown when clicking a category card) -->
+      <div id="sections-assets-wrapper" class="hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;background:#0b1220;padding:12px 16px;border-radius:14px;border:1px solid var(--border-color);">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button id="btn-sections-back-all" class="btn btn-outline btn-sm" onclick="backToBigSectionsGrid()">⬅ العودة لكل الأقسام</button>
+            <strong id="selected-section-heading" style="font-size:1.1rem;color:#38bdf8;">📁 القسم</strong>
+          </div>
+          <button id="btn-add-machine-in-section" class="btn btn-emerald btn-sm hidden" onclick="openAddMachineModal(currentHotelId, activeSelectedSection)">➕ إضافة معدة لهذا القسم</button>
+        </div>
+        <div id="sections-assets-grid" class="grid-3"></div>
+      </div>
+    </section>
+
+    <!-- ================= 2. MACHINE WORKSPACE ================= -->
+    <section id="view-machine" class="hidden">
+      <!-- Navigation & Action Strip -->
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-back-to-admin" class="btn btn-primary btn-sm hidden" onclick="showAdminDashboard()">⬅ العودة للوحة إدارة الشركة</button>
+          <button id="btn-back-to-sections" class="btn btn-outline btn-sm hidden" onclick="openHotelSectionsView(currentHotelId)">🗂️ العودة للأقسام</button>
+          <select id="machine-category-filter" style="min-width: 170px;" onchange="onMachineCategoryFilterChange(this.value)"></select>
+          <select id="machine-switcher" style="min-width: 240px;" onchange="switchCurrentAsset(this.value)"></select>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-print-machine-report" class="btn btn-outline btn-sm" onclick="openMachineReportPreview()">🖨️ طباعة التقرير</button>
+          <button id="btn-show-qr-modal" class="btn btn-outline btn-sm hidden" onclick="openQrLabelModal()">📱 ملصق الباركود (QR)</button>
+        </div>
+      </div>
+
+      <!-- Machine Main Info Card -->
+      <div class="card" style="margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
+          <div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
+            <div style="width: 96px; height: 96px; border-radius: 16px; background: #1e293b; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 2.5rem;">
+              <img id="machine-img" src="" alt="" class="hidden" style="width:100%;height:100%;object-fit:cover;">
+              <span id="machine-emoji">⚙️</span>
+            </div>
+            <div>
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px;">
+                <h1 id="machine-name" style="font-size: 1.35rem; font-weight: 900;">اسم المعدة</h1>
+                <span id="machine-status-badge" class="badge badge-operational">● تعمل</span>
+              </div>
+              <div style="font-size: 0.88rem; color: var(--text-muted); display: flex; gap: 14px; flex-wrap: wrap;">
+                <span><span id="lbl-m-code">كود المعدة:</span> <strong id="machine-code" style="color: var(--primary);">RW-01</strong></span>
+                <span><span id="lbl-m-model">الموديل:</span> <strong id="machine-model">-</strong></span>
+                <span><span id="lbl-m-dept">القسم:</span> <strong id="machine-dept">-</strong></span>
+                <span><span id="lbl-m-serial">الرقم التسلسلي (S/N):</span> <strong id="machine-serial">-</strong></span>
+                <span><span id="lbl-m-power">القدرة/الكهرباء:</span> <strong id="machine-power">-</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Status Control Buttons (Technician / Engineer / Hotel Admin / Company Admin) -->
+          <div id="machine-status-controls" class="hidden" style="background: #0b1220; border: 1px solid var(--border-color); border-radius: 12px; padding: 10px 12px;">
+            <div id="lbl-update-status" style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700; margin-bottom: 6px;">تحديث حالة المعدة:</div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button id="btn-status-op" class="btn btn-emerald btn-sm" onclick="updateMachineStatus('operational')">● تعمل</button>
+              <button id="btn-status-maint" class="btn btn-amber btn-sm" onclick="updateMachineStatus('maintenance')">● تحت الصيانة / متابعة</button>
+              <button id="btn-status-broken" class="btn btn-red btn-sm" onclick="updateMachineStatus('broken')">● لا تعمل / متوقفة</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Quick Edit Bar (Company Admin Only) -->
+        <div id="admin-machine-edit-bar" class="hidden" style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-color); display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn btn-outline btn-sm" onclick="openEditMachineModal()">✏️ تعديل بيانات وصورة المعدة (الباركود ثابت)</button>
+          <button class="btn btn-outline btn-sm" onclick="cloneCurrentMachine()">📋 استنساخ المعدة (باركود جديد)</button>
+        </div>
+      </div>
+
+      <!-- Machine Workspace Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" id="mtab-btn-parts" onclick="switchMachineTab('parts')">🔩 قطع الغيار والمكونات</button>
+        <button class="tab-btn" id="mtab-btn-requests" onclick="switchMachineTab('requests')">📩 طلبات الصيانة والقطع <span id="tab-req-count" style="background:#ef4444;color:#fff;padding:1px 7px;border-radius:999px;font-size:0.75rem;">0</span></button>
+        <button class="tab-btn" id="mtab-btn-logs" onclick="switchMachineTab('logs')">🛠️ سجل الصيانة والتعليقات</button>
+      </div>
+
+      <!-- Tab 1: Spare Parts (Hidden for Visitor) -->
+      <div id="mtab-parts">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+          <h3 id="heading-approved-parts" style="font-size: 1.05rem; font-weight: 800;">قطع الغيار المعتمدة للمعدة</h3>
+          <button id="btn-add-part" class="btn btn-primary btn-sm hidden" onclick="openPartModal()">➕ إضافة قطعة غيار جديدة</button>
+        </div>
+        <div id="parts-grid" class="grid-3"></div>
+      </div>
+
+      <!-- Tab 2: Maintenance & Spare Part Requests -->
+      <div id="mtab-requests" class="hidden">
+        <div class="grid-2" style="margin-bottom: 18px;">
+          <!-- Report Fault / Maintenance Request (Available to ALL roles including Visitor) -->
+          <div class="card" style="background: #0d1424;">
+            <h3 id="heading-maint-req" style="font-size: 1rem; font-weight: 800; margin-bottom: 10px; color: #fbbf24;">🚨 إرسال بلاغ عطل / طلب صيانة</h3>
+            <div style="margin-bottom: 10px;">
+              <label id="lbl-req-sender">اسم المُبلّغ / القسم:</label>
+              <input type="text" id="req-maint-sender" placeholder="مثال: شيف أحمد - المطبخ الساخن">
+            </div>
+            <div style="margin-bottom: 10px;">
+              <label id="lbl-req-desc">وصف العطل أو الملاحظة:</label>
+              <textarea id="req-maint-desc" rows="2" placeholder="اكتب تفاصيل المشكلة بوضوح..."></textarea>
+            </div>
+            <button id="btn-submit-maint-req" class="btn btn-amber btn-block" onclick="submitMaintenanceRequest()">إرسال طلب الصيانة</button>
+          </div>
+
+          <!-- Request Custom Spare Part (Hidden for Visitor) -->
+          <div id="custom-part-req-box" class="card" style="background: #0d1424;">
+            <h3 id="heading-custom-part-req" style="font-size: 1rem; font-weight: 800; margin-bottom: 10px; color: #38bdf8;">📦 طلب قطعة غيار غير مدرجة</h3>
+            <div style="margin-bottom: 10px;">
+              <label id="lbl-req-part-name">اسم القطعة ومواصفاتها:</label>
+              <input type="text" id="req-part-name" placeholder="مثال: سخان بويلر 6 كيلو وات 380 فولت">
+            </div>
+            <div style="margin-bottom: 10px;">
+              <label id="lbl-req-part-note">الكمية وملاحظات الفني:</label>
+              <input type="text" id="req-part-note" placeholder="الكمية: 1 - عاجل">
+            </div>
+            <button id="btn-submit-part-req" class="btn btn-primary btn-block" onclick="submitCustomPartRequest()">إرسال طلب قطعة الغيار</button>
+          </div>
+        </div>
+
+        <h3 id="heading-asset-req-log" style="font-size: 1.02rem; font-weight: 800; margin-bottom: 10px;">سجل الطلبات على هذه المعدة</h3>
+        <div id="machine-requests-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+      </div>
+
+      <!-- Tab 3: Maintenance Logs & Comments (Hidden for Visitor) -->
+      <div id="mtab-logs" class="hidden">
+        <div class="grid-2" style="margin-bottom: 18px;">
+          <!-- Add Maintenance Log -->
+          <div id="add-log-box" class="card" style="background: #0d1424;">
+            <h3 id="heading-add-log" style="font-size: 1rem; font-weight: 800; margin-bottom: 10px; color: #34d399;">✍️ تسجيل عمل صيانة منجز</h3>
+            <div class="grid-2" style="gap: 8px; margin-bottom: 10px;">
+              <div>
+                <label id="lbl-log-tech">اسم الفني المنفذ:</label>
+                <input type="text" id="log-tech-name" placeholder="م. محمد">
+              </div>
+              <div>
+                <label id="lbl-log-type">نوع الصيانة:</label>
+                <select id="log-type" onchange="toggleLogPartDeductFields()">
+                  <option value="صيانة وقائية دورية">صيانة وقائية دورية</option>
+                  <option value="إصلاح عطل طارئ">إصلاح عطل طارئ</option>
+                  <option value="استبدال قطعة غيار">استبدال قطعة غيار</option>
+                  <option value="فحص ومعايرة">فحص ومعايرة</option>
+                </select>
+              </div>
+            </div>
+            <div id="log-part-deduct-row" class="grid-2 hidden" style="gap: 8px; margin-bottom: 10px; background: #111827; padding: 10px; border-radius: 10px; border: 1px solid rgba(56,189,248,0.3);">
+              <div>
+                <label id="lbl-log-part-select">اختر قطعة الغيار المصروفة:</label>
+                <select id="log-part-select"></select>
+              </div>
+              <div>
+                <label id="lbl-log-part-qty">الكمية المخصومة من المستودع:</label>
+                <input type="number" id="log-part-qty" value="1" min="1" step="1">
+              </div>
+            </div>
+            <div style="margin-bottom: 10px;">
+              <label id="lbl-log-details">تفاصيل الإصلاح وقطع الغيار المستخدمة:</label>
+              <textarea id="log-details" rows="2" placeholder="تم فحص الدائرة الكهربائية وتغيير الثرموستات..."></textarea>
+            </div>
+            <button id="btn-save-log" class="btn btn-emerald btn-block" onclick="addMaintenanceLog()">حفظ في سجل الصيانة</button>
+          </div>
+
+          <!-- Add Comment -->
+          <div id="add-comment-box" class="card" style="background: #0d1424;">
+            <h3 id="heading-add-comment" style="font-size: 1rem; font-weight: 800; margin-bottom: 10px;">💬 إضافة ملاحظة أو تعليق متابعة</h3>
+            <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+              <input type="text" id="comment-author" placeholder="الاسم" style="max-width: 140px;">
+              <input type="text" id="comment-text" placeholder="اكتب ملاحظتك هنا...">
+              <button id="btn-add-comment" class="btn btn-primary" onclick="addMachineComment()">إضافة</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <h4 id="heading-maint-logs" style="font-size: 0.98rem; font-weight: 800; margin-bottom: 8px;">📋 سجل الصيانة الفني</h4>
+            <div id="machine-logs-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+          </div>
+          <div>
+            <h4 id="heading-comments-list" style="font-size: 0.98rem; font-weight: 800; margin-bottom: 8px;">💬 التعليقات والملاحظات</h4>
+            <div id="machine-comments-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 3. COMPANY ADMIN CENTRAL DASHBOARD ================= -->
+    <section id="view-admin" class="hidden">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
+        <div>
+          <h1 style="font-size: 1.4rem; font-weight: 900;">👑 لوحة إدارة الشركة المركزية</h1>
+          <div style="font-size: 0.84rem; color: var(--text-muted);">التحكم الكامل في الفنادق، أرقام الفنادق، المعدات، قطع الغيار، التخصيص، والأمان</div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn btn-primary btn-sm" onclick="openAddHotelModal()">🏨 + إضافة فندق</button>
+          <button class="btn btn-amber btn-sm" onclick="openManageCategoriesModal()">🗂️ إدارة أقسام الفنادق</button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid-4" style="margin-bottom: 18px;">
+        <div class="card" style="padding: 14px;">
+          <div style="font-size: 0.8rem; color: var(--text-muted);">إجمالي الفنادق</div>
+          <div id="kpi-hotels" style="font-size: 1.6rem; font-weight: 900; color: var(--primary);">0</div>
+        </div>
+        <div class="card" style="padding: 14px;">
+          <div style="font-size: 0.8rem; color: var(--text-muted);">إجمالي المعدات</div>
+          <div id="kpi-assets" style="font-size: 1.6rem; font-weight: 900; color: var(--emerald);">0</div>
+        </div>
+        <div class="card" style="padding: 14px;">
+          <div style="font-size: 0.8rem; color: var(--text-muted);">معدات تحتاج صيانة / متوقفة</div>
+          <div id="kpi-issues" style="font-size: 1.6rem; font-weight: 900; color: var(--amber);">0</div>
+        </div>
+        <div class="card" style="padding: 14px;">
+          <div style="font-size: 0.8rem; color: var(--text-muted);">طلبات معلقة</div>
+          <div id="kpi-pending" style="font-size: 1.6rem; font-weight: 900; color: var(--red);">0</div>
+        </div>
+      </div>
+
+      <!-- Admin Sub-Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" id="atab-btn-hotels" onclick="switchAdminTab('hotels')">🏨 الفنادق والمعدات والأرشفة السنوية</button>
+        <button class="tab-btn" id="atab-btn-branding" onclick="switchAdminTab('branding')">🎨 الهوية البصرية والترحيب والهامش</button>
+        <button class="tab-btn" id="atab-btn-security" onclick="switchAdminTab('security')">🔐 أرقام الفنادق وكلمات المرور</button>
+        <button class="tab-btn" id="atab-btn-cloud" onclick="switchAdminTab('cloud')">☁️ الربط السحابي ورابط الإدارة</button>
+      </div>
+
+      <!-- Admin Tab 1: Hotels & Assets + Annual Excel Archive -->
+      <div id="atab-hotels">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center;">
+          <label style="margin:0;">تصفية حسب الفندق:</label>
+          <select id="admin-hotel-filter" style="max-width:260px;" onchange="renderAdminHotelsAndAssets()"></select>
+          <input type="text" id="admin-asset-search" placeholder="بحث باسم المعدة أو الكود..." style="max-width:240px;" oninput="renderAdminHotelsAndAssets()">
+          <label style="margin:0;">سنة الأرشفة:</label>
+          <input type="number" id="admin-archive-year" value="2026" min="2020" max="2099" style="max-width:110px;">
+        </div>
+        <div id="admin-hotels-container" style="display:flex;flex-direction:column;gap:16px;"></div>
+      </div>
+
+      <!-- Admin Tab 2: Per-Hotel Welcome & Print Report Customization + Footer Entity -->
+      <div id="atab-branding" class="hidden">
+        <div class="card" style="max-width:760px;">
+          <h3 style="font-size:1.05rem;font-weight:800;margin-bottom:12px;">تخصيص هوية مالك الموقع وشركة الصيانة والفنادق والهامش</h3>
+
+          <div style="background:#0f172a;border:1px solid rgba(56,189,248,0.35);border-radius:12px;padding:14px;margin-bottom:14px;">
+            <div style="font-size:0.92rem;font-weight:900;color:#38bdf8;margin-bottom:10px;">🏢 هوية مالك الموقع وشركة الصيانة</div>
+            <div class="grid-2" style="margin-bottom:10px;">
+              <div>
+                <label>اسم مالك الموقع وشركة الصيانة (يظهر بالخط الكبير):</label>
+                <input type="text" id="brand-company-name" placeholder="شركة الوتين للصيانة" oninput="syncFooterAfterFromCompany()">
+              </div>
+              <div>
+                <label>شعار الشركة (رابط أو رفع صورة حتى 150KB):</label>
+                <div style="display:flex;gap:6px;">
+                  <input type="text" id="brand-company-logo" placeholder="رابط الصورة أو ارفع ملف" oninput="renderMiniPreview('brand-company-logo', 'prev-company-logo', '🏢')">
+                  <input type="file" accept="image/*" style="width:110px;padding:6px;" onchange="handleImageFileUpload(this, 'brand-company-logo', 'prev-company-logo', '🏢')">
+                </div>
+                <div class="mini-preview-box">
+                  <div id="prev-company-logo" class="mini-preview-thumb">🏢</div>
+                  <span style="font-size:0.75rem;color:var(--text-muted);">معاينة شعار الشركة (≤150KB)</span>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:8px;">
+              <label style="display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;color:#e2e8f0;">
+                <input type="checkbox" id="brand-apply-all-hotels" checked style="width:18px;height:18px;">
+                <span>تطبيق اسم وشعار مالك الموقع وشركة الصيانة على جميع الفنادق</span>
+              </label>
+              <div style="font-size:0.76rem;color:var(--text-muted);">
+                الهامش: جميع الحقوق محفوظة ل<span style="color:#38bdf8;font-weight:700;">إدارة</span> <strong id="footer-after-preview">الوتين للصيانة</strong>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <label>اختر الفندق المراد تخصيص بياناته الفرعية:</label>
+            <select id="brand-hotel-select" onchange="loadHotelBrandingForm()"></select>
+          </div>
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <label>اسم الفندق:</label>
+              <input type="text" id="brand-hotel-name">
+            </div>
+            <div>
+              <label>المدينة / الموقع:</label>
+              <input type="text" id="brand-hotel-city">
+            </div>
+          </div>
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <label>شعار الفندق (رابط أو رفع صورة حتى 150KB):</label>
+              <div style="display:flex;gap:6px;">
+                <input type="text" id="brand-hotel-logo" placeholder="رابط الصورة أو ارفع ملف" oninput="renderMiniPreview('brand-hotel-logo', 'prev-hotel-logo', '🏨')">
+                <input type="file" accept="image/*" style="width:110px;padding:6px;" onchange="handleImageFileUpload(this, 'brand-hotel-logo', 'prev-hotel-logo', '🏨')">
+              </div>
+              <div class="mini-preview-box">
+                <div id="prev-hotel-logo" class="mini-preview-thumb">🏨</div>
+                <span style="font-size:0.75rem;color:var(--text-muted);">معاينة شعار الفندق (≤150KB)</span>
+              </div>
+            </div>
+            <div>
+              <label>تذييل التقرير المطبوع (اعتماد / ملاحظات):</label>
+              <input type="text" id="brand-report-footer" placeholder="مثال: معتمد من إدارة الهندسة والصيانة">
+            </div>
+          </div>
+          <div style="margin-bottom:14px;">
+            <label>الرسالة الترحيبية في صفحة مسح الباركود (QR):</label>
+            <textarea id="brand-welcome-msg" rows="2"></textarea>
+          </div>
+          <button class="btn btn-emerald" onclick="saveHotelBranding()">💾 حفظ إعدادات الهوية والطباعة والهامش</button>
+        </div>
+      </div>
+
+      <!-- Admin Tab 3: Security (Hotel Codes, PINs & Admin Credentials) -->
+      <div id="atab-security" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="font-size:1.02rem;font-weight:800;margin-bottom:12px;">🔑 بيانات دخول إدارة الشركة</h3>
+            <div style="margin-bottom:10px;">
+              <label>اسم المستخدم / البريد الإلكتروني للإدارة:</label>
+              <input type="email" id="sec-admin-email">
+            </div>
+            <div style="margin-bottom:10px;">
+              <label>رقم الجوال للإدارة:</label>
+              <input type="tel" id="sec-admin-phone" placeholder="مثال: 05XXXXXXXX أو +9665XXXXXXXX">
+            </div>
+            <div style="margin-bottom:12px;">
+              <label>كلمة المرور الجديدة:</label>
+              <input type="text" id="sec-admin-pass" placeholder="اتركه فارغاً للإبقاء على الحالية">
+            </div>
+            <button class="btn btn-primary" onclick="saveAdminCredentials()">تحديث بيانات دخول الإدارة</button>
+          </div>
+
+          <div class="card">
+            <h3 style="font-size:1.02rem;font-weight:800;margin-bottom:12px;">🔢 رقم الفندق وأرقام PIN للدخول من التطبيق</h3>
+            <div style="margin-bottom:10px;">
+              <label>اختر الفندق:</label>
+              <select id="sec-hotel-select" onchange="loadHotelPinsForm()"></select>
+            </div>
+            <div style="margin-bottom:10px;">
+              <label>رقم / كود الفندق (يُدخل في شاشة دخول التطبيق):</label>
+              <input type="text" id="sec-hotel-code" placeholder="مثال: HTL-01 أو 101" style="font-weight:800;">
+            </div>
+            <div class="grid-3" style="gap:8px;margin-bottom:12px;">
+              <div>
+                <label>PIN الفني:</label>
+                <input type="password" id="sec-tech-pin" maxlength="8" placeholder="•••• (بدون تغيير)">
+              </div>
+              <div>
+                <label>PIN المهندس:</label>
+                <input type="password" id="sec-resp-pin" maxlength="8" placeholder="•••• (بدون تغيير)">
+              </div>
+              <div>
+                <label>PIN إدارة الفندق:</label>
+                <input type="password" id="sec-mgmt-pin" maxlength="8" placeholder="•••• (بدون تغيير)">
+              </div>
+            </div>
+            <button class="btn btn-emerald" onclick="saveHotelPins()">حفظ رقم الفندق والأرقام السرية</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Tab 4: Cloud Sync & Direct Admin Link -->
+      <div id="atab-cloud" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="font-size:1.02rem;font-weight:800;margin-bottom:10px;">🔗 رابط الإدارة المباشر والرابط الأساسي للباركود</h3>
+            <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;">
+              بعد رفع هذا الملف على استضافة ويب (مثل GitHub Pages أو Firebase Hosting)، ضع الرابط الثابت هنا لتوليد ملصقات QR صحيحة تعمل من أي هاتف.
+            </p>
+            <div style="margin-bottom:10px;">
+              <label>الرابط الأساسي للموقع المرفوع (Base URL):</label>
+              <input type="url" id="cloud-base-url" placeholder="https://mohamedalsherpiny77a-oss.github.io/cmms-site">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="saveBaseUrl()">💾 حفظ الرابط الأساسي</button>
+              <button class="btn btn-outline btn-sm" onclick="copyDirectAdminLink()">📋 نسخ رابط الإدارة المباشر (?admin=1)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="font-size:1.02rem;font-weight:800;margin-bottom:10px;">☁️ إعدادات الربط السحابي (Firebase Firestore)</h3>
+            <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;">
+              ألصق كائن إعدادات مشروع Firebase (`firebaseConfig` بصيغة JSON) لتفعيل المزامنة اللحظية بين جميع الفنادق والأجهزة.
+            </p>
+            <textarea id="firebase-config-input" rows="5" readonly style="opacity:0.75;cursor:not-allowed;" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'></textarea>
+            <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap;">
+              <button type="button" id="btn-unlock-fb-config" class="btn btn-amber btn-sm" onclick="unlockFirebaseConfigWithPassword()">🔒 فك قفل التعديل بكلمة مرور الإدارة</button>
+              <button type="button" id="btn-save-fb-config" class="btn btn-emerald btn-sm hidden" onclick="saveFirebaseConfig()">ربط ومزامنة السحابة</button>
+              <span id="cloud-status-text" style="font-size:0.82rem;color:var(--text-muted);">الوضع الحالي: تخزين محلي + جاهز للسحابة</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER (Stealth Company Admin Trigger on "إدارة شركة") -->
+  <footer class="app-footer">
+    <div style="max-width:1180px;margin:0 auto;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;">
+      <span id="footer-rights-prefix">جميع الحقوق محفوظة ل</span><a href="javascript:void(0)" id="footer-company-admin-link" class="stealth-admin-trigger" onclick="openAdminLoginModal()">إدارة</a> <span id="footer-company-after-text">الوتين للصيانة</span>
+    </div>
+  </footer>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- Modal: Hotel Admin Self-Service Settings (Single Hotel Only) -->
+  <div id="modal-hotel-mgmt" class="modal-backdrop">
+    <div class="modal-box" style="max-width:540px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:1.08rem;font-weight:900;">🏨 إعدادات إدارة الفندق (فندق واحد)</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-hotel-mgmt')">✕</button>
+      </div>
+      <div id="hmgmt-hotel-banner" style="font-size:0.85rem;color:var(--primary);font-weight:800;margin-bottom:12px;"></div>
+
+      <div style="background:#0f172a;border:1px solid var(--border-color);border-radius:12px;padding:12px;margin-bottom:14px;">
+        <label>شعار الفندق فقط (حتى 150KB):</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="hmgmt-hotel-logo" placeholder="رابط اللوجو أو ارفع صورة" oninput="renderMiniPreview('hmgmt-hotel-logo', 'prev-hmgmt-logo', '🏨')">
+          <input type="file" accept="image/*" style="width:115px;padding:6px;" onchange="handleImageFileUpload(this, 'hmgmt-hotel-logo', 'prev-hmgmt-logo', '🏨')">
+        </div>
+        <div class="mini-preview-box">
+          <div id="prev-hmgmt-logo" class="mini-preview-thumb">🏨</div>
+          <span style="font-size:0.75rem;color:var(--text-muted);">معاينة شعار الفندق (≤150KB)</span>
+        </div>
+      </div>
+
+      <div style="background:#0f172a;border:1px solid var(--border-color);border-radius:12px;padding:12px;margin-bottom:14px;">
+        <div style="font-size:0.88rem;font-weight:800;margin-bottom:8px;color:#38bdf8;">🔐 تحديث أرقام PIN الخاصة بهذا الفندق (اترك الحقل فارغاً للإبقاء على الرقم الحالي)</div>
+        <div class="grid-3" style="gap:8px;">
+          <div>
+            <label>PIN الفني:</label>
+            <input type="password" id="hmgmt-tech-pin" maxlength="8" placeholder="•••• (بدون تغيير)">
+          </div>
+          <div>
+            <label>PIN المهندس:</label>
+            <input type="password" id="hmgmt-resp-pin" maxlength="8" placeholder="•••• (بدون تغيير)">
+          </div>
+          <div>
+            <label>PIN إدارة الفندق:</label>
+            <input type="password" id="hmgmt-self-pin" maxlength="8" placeholder="•••• (بدون تغيير)">
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-emerald btn-block" onclick="saveHotelMgmtSettings()">💾 حفظ إعدادات وأرقام الفندق</button>
+    </div>
   </div>
 
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/catalog-21.js"></script>
-  <script src="js/firebase-config.js"></script>
-  <script src="js/qr-guard.js"></script>
-  <script src="js/workflows.js"></script>
-  <script src="js/app.js"></script>
+  <!-- Modal: Admin Login -->
+  <div id="modal-admin-login" class="modal-backdrop">
+    <div class="modal-box" style="max-width:430px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:1.1rem;font-weight:900;">🔐 تسجيل دخول إدارة الشركة (شركة الوتين للصيانة)</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-admin-login')">✕</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>البريد الإلكتروني للإدارة:</label>
+        <input type="email" id="admin-login-email" placeholder="example@gmail.com">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>رقم الجوال (اختياري):</label>
+        <input type="tel" id="admin-login-phone" placeholder="مثال: 05XXXXXXXX أو +9665XXXXXXXX">
+      </div>
+      <div style="margin-bottom:8px;">
+        <label>كلمة المرور:</label>
+        <div style="position:relative;display:flex;align-items:center;"><input type="password" id="admin-login-pass" placeholder="••••••••" style="padding-left:42px;" onkeydown="if(event.key==='Enter') verifyAdminLogin()"><button type="button" onclick="togglePasswordVisibility('admin-login-pass', this)" style="position:absolute;left:10px;background:none;border:none;color:#94a3b8;cursor:pointer;font-size:1rem;" title="إظهار / إخفاء كلمة المرور">👁</button></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;color:#cbd5e1;font-size:0.82rem;">
+          <input type="checkbox" id="admin-modal-remember-me" checked style="width:16px;height:16px;">
+          <span>البقاء مسجلاً للدخول على هذا الجهاز</span>
+        </label>
+        <a href="javascript:void(0)" onclick="sendAdminPasswordResetEmail()" style="font-size:0.8rem;color:#38bdf8;font-weight:700;text-decoration:none;">نسيت كلمة المرور؟</a>
+      </div>
+      <div id="admin-login-error" style="color:#f87171;font-size:0.84rem;font-weight:700;margin-bottom:10px;display:none;">
+        بيانات الدخول غير صحيحة.
+      </div>
+      <button class="btn btn-primary btn-block" onclick="verifyAdminLogin()">دخول لوحة الإدارة</button>
+    </div>
+  </div>
+
+  <!-- Modal: Report A4 Preview & Print -->
+  <div id="modal-report-preview" class="modal-backdrop">
+    <div class="modal-box" style="max-width:880px;background:#1e293b;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #334155;">
+        <div>
+          <strong id="report-modal-title" style="font-size:1.05rem;">📄 معاينة التقرير الرسمي (A4)</strong>
+          <div id="report-modal-sub" style="font-size:0.8rem;color:var(--text-muted);">جاهز للطباعة الورقية أو الحفظ كملف PDF من المتصفح</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="btn-actual-print" class="btn btn-emerald" onclick="triggerActualPrint()">🖨️ طباعة فعلية / حفظ PDF</button>
+          <button id="btn-close-report-modal" class="btn btn-outline" onclick="closeModal('modal-report-preview')">إغلاق</button>
+        </div>
+      </div>
+      <div id="report-preview-container"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Spare Part -->
+  <div id="modal-part" class="modal-backdrop">
+    <div class="modal-box" style="max-width:500px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 id="modal-part-title" style="font-size:1.08rem;font-weight:900;">إضافة / تعديل قطعة غيار</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-part')">✕</button>
+      </div>
+      <input type="hidden" id="part-edit-id">
+      <div style="margin-bottom:10px;">
+        <label>اسم قطعة الغيار:</label>
+        <input type="text" id="part-name" placeholder="مثال: هيتر تسخين 4500 وات">
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label>رقم القطعة (Part No.):</label>
+          <input type="text" id="part-number" placeholder="HT-4500W">
+        </div>
+        <div>
+          <label>الكمية المتوفرة بالمخزن:</label>
+          <input type="number" id="part-stock" value="2" min="0">
+        </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>المواصفات الفنية:</label>
+        <input type="text" id="part-specs" placeholder="380V - استانلس 316">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>صورة قطعة الغيار (رفع صورة حتى 150KB أو رابط مباشر):</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="part-image-url" placeholder="رابط الصورة أو ارفع صورة من جهازك" oninput="renderMiniPreview('part-image-url', 'prev-part-img', '🔩')">
+          <input type="file" accept="image/*" style="width:120px;padding:6px;" onchange="handleImageFileUpload(this, 'part-image-url', 'prev-part-img', '🔩')">
+        </div>
+        <div class="mini-preview-box">
+          <div id="prev-part-img" class="mini-preview-thumb">🔩</div>
+          <span style="font-size:0.75rem;color:var(--text-muted);">معاينة مصغّرة لقطعة الغيار (≤150KB)</span>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" style="margin-top:6px;" onclick="document.getElementById('part-image-url').value='';renderMiniPreview('part-image-url', 'prev-part-img', '🔩')">🗑️ إزالة الصورة والعودة للأيقونة</button>
+      </div>
+      <button class="btn btn-emerald btn-block" onclick="saveSparePart()">💾 حفظ قطعة الغيار</button>
+    </div>
+  </div>
+
+  <!-- Modal: Add Hotel -->
+  <div id="modal-add-hotel" class="modal-backdrop">
+    <div class="modal-box" style="max-width:520px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:1.08rem;font-weight:900;">🏨 إضافة فندق جديد</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-add-hotel')">✕</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label>اسم الفندق:</label>
+          <input type="text" id="new-hotel-name" placeholder="مثال: فندق أبراج البيت">
+        </div>
+        <div>
+          <label>رقم / كود الفندق:</label>
+          <input type="text" id="new-hotel-code" placeholder="مثال: HTL-03 أو 103">
+        </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>المدينة / المنطقة:</label>
+        <input type="text" id="new-hotel-city" placeholder="مكة المكرمة">
+      </div>
+      <div class="grid-3" style="gap:8px;margin-bottom:14px;">
+        <div>
+          <label>PIN الفني:</label>
+          <input type="text" id="new-hotel-tech-pin" value="1111" maxlength="8">
+        </div>
+        <div>
+          <label>PIN المهندس:</label>
+          <input type="text" id="new-hotel-resp-pin" value="2222" maxlength="8">
+        </div>
+        <div>
+          <label>PIN إدارة الفندق:</label>
+          <input type="text" id="new-hotel-mgmt-pin" value="5555" maxlength="8">
+        </div>
+      </div>
+      <button class="btn btn-emerald btn-block" onclick="createNewHotel()">إنشاء الفندق</button>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Machine -->
+  <div id="modal-machine" class="modal-backdrop">
+    <div class="modal-box" style="max-width:540px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 id="modal-machine-title" style="font-size:1.08rem;font-weight:900;">⚙️ إضافة / تعديل معدة</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-machine')">✕</button>
+      </div>
+      <input type="hidden" id="mach-edit-mode" value="add">
+      <div style="margin-bottom:10px;">
+        <label>الفندق التابع له:</label>
+        <select id="mach-hotel-select"></select>
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label>اسم المعدة:</label>
+          <input type="text" id="mach-name" placeholder="مثال: غسالة أطباق هوبرت">
+        </div>
+        <div>
+          <label>كود المعدة:</label>
+          <input type="text" id="mach-code" placeholder="DW-02">
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label>القسم الرئيسي بالفندق:</label>
+          <select id="mach-category-select"></select>
+        </div>
+        <div>
+          <label>الموديل (Model):</label>
+          <input type="text" id="mach-model" placeholder="HOBART AMX">
+        </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>الموقع التفصيلي داخل القسم:</label>
+        <input type="text" id="mach-dept" placeholder="قسم الغسيل - المطبخ الرئيسي">
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label>الرقم التسلسلي (S/N):</label>
+          <input type="text" id="mach-serial" placeholder="SN-998812">
+        </div>
+        <div>
+          <label>القدرة والجهد الكهربائي:</label>
+          <input type="text" id="mach-power" placeholder="380V / 3Ph / 12kW">
+        </div>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label>صورة المعدة (رابط أو رفع صورة حتى 150KB):</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="mach-image-url" placeholder="رابط الصورة أو ارفع صورة" oninput="renderMiniPreview('mach-image-url', 'prev-mach-img', '⚙️')">
+          <input type="file" accept="image/*" style="width:120px;padding:6px;" onchange="handleImageFileUpload(this, 'mach-image-url', 'prev-mach-img', '⚙️')">
+        </div>
+        <div class="mini-preview-box">
+          <div id="prev-mach-img" class="mini-preview-thumb">⚙️</div>
+          <span style="font-size:0.75rem;color:var(--text-muted);">معاينة مصغّرة لصورة المعدة (≤150KB)</span>
+        </div>
+      </div>
+      <button class="btn btn-emerald btn-block" onclick="saveMachine()">💾 حفظ بيانات المعدة</button>
+    </div>
+  </div>
+
+  <!-- Modal: Fixed QR Code Sticker -->
+  <div id="modal-qr" class="modal-backdrop">
+    <div class="modal-box" style="max-width:420px;text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="font-size:1.05rem;font-weight:900;">📱 ملصق الباركود الثابت للمعدة</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-qr')">✕</button>
+      </div>
+      <div id="qr-sticker-card" style="background:#fff;color:#0f172a;padding:18px;border-radius:14px;border:2px solid #0f172a;margin-bottom:14px;">
+        <div id="qr-sticker-hotel" style="font-weight:900;font-size:0.95rem;color:#0284c7;">الفندق</div>
+        <div id="qr-sticker-name" style="font-weight:900;font-size:1.1rem;margin:4px 0;">اسم المعدة</div>
+        <div id="qr-code-canvas" style="display:flex;justify-content:center;margin:12px 0;"></div>
+        <div id="qr-sticker-code" style="font-weight:800;font-size:0.9rem;background:#f1f5f9;padding:4px 10px;border-radius:6px;display:inline-block;">CODE</div>
+        <div style="font-size:0.72rem;color:#475569;margin-top:6px;">امسح الرمز لمتابعة الصيانة أو الإبلاغ عن عطل</div>
+      </div>
+      <div id="qr-url-display" style="font-size:0.75rem;color:var(--text-muted);word-break:break-all;margin-bottom:12px;"></div>
+      <button class="btn btn-primary btn-block" onclick="window.print()">🖨️ طباعة ملصق الباركود</button>
+    </div>
+  </div>
+
+  <!-- Modal: Direct App Install Guide (PWA for Android / iPhone / Desktop) -->
+  <div id="modal-install-pwa" class="modal-backdrop">
+    <div class="modal-box" style="max-width:480px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 id="pwa-modal-title" style="font-size:1.08rem;font-weight:900;">📲 تثبيت التطبيق مباشرة على جهازك (بدون متجر)</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-install-pwa')">✕</button>
+      </div>
+      <p id="pwa-modal-intro" style="font-size:0.86rem;color:var(--text-muted);margin-bottom:14px;">
+        يعمل النظام كتطبيق مستقل (PWA) على الشاشة الرئيسية لهاتفك أو جهاز الكمبيوتر مع دعم إشعارات الصيانة الفورية:
+      </p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+        <div style="background:#0f172a;border:1px solid var(--border-color);border-radius:12px;padding:12px;">
+          <strong id="pwa-android-title" style="color:#34d399;font-size:0.9rem;">🤖 هواتف أندرويد وكمبيوتر (Chrome / Edge):</strong>
+          <div id="pwa-android-steps" style="font-size:0.83rem;color:#cbd5e1;margin-top:4px;">
+            1. اضغط على قائمة المتصفح (⋮) بالأعلى.<br>
+            2. اختر <strong>"تثبيت التطبيق" (Install App)</strong> أو <strong>"الإضافة إلى الشاشة الرئيسية"</strong>.
+          </div>
+        </div>
+        <div style="background:#0f172a;border:1px solid var(--border-color);border-radius:12px;padding:12px;">
+          <strong id="pwa-ios-title" style="color:#38bdf8;font-size:0.9rem;">🍎 هواتف آيفون وآيباد (Safari):</strong>
+          <div id="pwa-ios-steps" style="font-size:0.83rem;color:#cbd5e1;margin-top:4px;">
+            1. افتح الرابط في متصفح <strong>Safari</strong>.<br>
+            2. اضغط على زر المشاركة <strong>(Share ⬆️)</strong> بالأسفل.<br>
+            3. اختر <strong>"إضافة إلى الصفحة الرئيسية" (Add to Home Screen)</strong>.
+          </div>
+        </div>
+      </div>
+      <button id="pwa-enable-notif-btn" class="btn btn-emerald btn-block" style="margin-bottom:8px;" onclick="enablePhoneNotificationsExplicitly()">
+        🔔 تفعيل إشعارات الهاتف والصوت الآن
+      </button>
+      <button id="pwa-close-btn" class="btn btn-outline btn-block" onclick="closeModal('modal-install-pwa')">حسناً</button>
+    </div>
+  </div>
+
+
+  <!-- Modal: Live Camera QR Barcode Scanner (Locked to Scanned Machine Only) -->
+  <div id="modal-camera-qr" class="modal-backdrop">
+    <div class="modal-box" style="max-width:460px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 id="qr-cam-modal-title" style="font-size:1.05rem;font-weight:900;">📷 مسح باركود المعدة (QR) بالكاميرا</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeCameraQrModal()">✕</button>
+      </div>
+      <p id="qr-cam-modal-intro" style="font-size:0.82rem;color:var(--text-muted);margin-bottom:10px;">
+        وجّه الكاميرا نحو ملصق الباركود المثبّت على المعدة لعرض بياناتها وإرسال طلب صيانة لها فقط.
+      </p>
+
+      <div id="qr-camera-viewport" style="position:relative;background:#050811;border:1px solid var(--border-color);border-radius:14px;overflow:hidden;min-height:220px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
+        <video id="qr-camera-video" playsinline autoplay muted style="width:100%;max-height:270px;object-fit:cover;display:none;"></video>
+        <canvas id="qr-camera-canvas" style="display:none;"></canvas>
+        <div id="qr-camera-status" style="padding:18px;text-align:center;font-size:0.84rem;color:#94a3b8;">
+          جاري تشغيل الكاميرا...
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <label class="btn btn-primary btn-sm" style="flex:1;margin:0;cursor:pointer;">
+          📸 التقاط صورة للباركود
+          <input type="file" id="qr-camera-file-input" accept="image/*" capture="environment" style="display:none;" onchange="handleQrImageFileScan(this)">
+        </label>
+        <button type="button" id="qr-cam-restart-btn" class="btn btn-outline btn-sm" onclick="restartCameraQrStream()">🔄 إعادة تشغيل الكاميرا</button>
+      </div>
+
+      <div style="border-top:1px dashed var(--border-color);padding-top:10px;">
+        <label id="qr-cam-manual-label" style="font-size:0.78rem;">أو أدخل رابط / كود الباركود يدوياً:</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="qr-manual-code-input" placeholder="مثال: AST-1001 أو رابط QR" onkeydown="if(event.key==='Enter') applyManualQrInput()">
+          <button type="button" id="qr-cam-manual-confirm" class="btn btn-emerald btn-sm" onclick="applyManualQrInput()">تأكيد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Quick Maintenance Request for Scanned QR Machine Only -->
+  <div id="modal-qr-maint-req" class="modal-backdrop">
+    <div class="modal-box" style="max-width:460px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 id="qr-maint-modal-title" style="font-size:1.05rem;font-weight:900;color:#fbbf24;">🚨 إرسال طلب صيانة للمعدة الممسوحة</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-qr-maint-req')">✕</button>
+      </div>
+      <div id="qr-req-asset-banner" style="background:#0b1220;border:1px solid var(--border-color);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:0.86rem;font-weight:800;color:#38bdf8;"></div>
+      <div style="margin-bottom:10px;">
+        <label>اسم المُبلّغ / القسم:</label>
+        <input type="text" id="qr-maint-sender" placeholder="مثال: شيف أحمد - المطبخ الساخن">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>وصف العطل أو الملاحظة:</label>
+        <textarea id="qr-maint-desc" rows="3" placeholder="اكتب تفاصيل العطل بوضوح..."></textarea>
+      </div>
+      <button type="button" id="qr-maint-submit-btn" class="btn btn-amber btn-block" onclick="submitScannedQrMaintenanceRequest()">إرسال طلب الصيانة</button>
+    </div>
+  </div>
+
+  <!-- Hidden Printable A4 Container -->
+  <div id="printable-report-area"></div>
+
+  
+  <!-- Modal: Manage Hotel Internal Categories / Sections (Company Admin Only) -->
+  <div id="modal-manage-categories" class="modal-backdrop">
+    <div class="modal-box" style="max-width:540px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:1.08rem;font-weight:900;">🗂️ إدارة أقسام الفندق الداخلية</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-manage-categories')">✕</button>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>اختر الفندق:</label>
+        <select id="cat-mgr-hotel-select" onchange="renderCategoryManagerList()"></select>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <input type="text" id="cat-mgr-new-name" placeholder="مثال: معدات المطبخ، التكييفات، المضخات، المغاسل..." onkeydown="if(event.key==='Enter') addHotelCategory()">
+        <button type="button" class="btn btn-emerald" onclick="addHotelCategory()">➕ إضافة قسم</button>
+      </div>
+      <div id="cat-mgr-list" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;"></div>
+      <p style="font-size:0.78rem;color:var(--text-muted);margin-top:10px;">
+        تظهر هذه الأقسام تلقائياً للإدارة، الفني، المهندس، وإدارة الفندق لتنظيم المعدات داخل كل فندق.
+      </p>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="toast hidden"></div>
+
+<script src="js/app.js"></script>
 </body>
 </html>

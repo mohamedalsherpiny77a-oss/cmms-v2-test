@@ -1,10 +1,9 @@
 {
   "name": "شركة الوتين للصيانة - CMMS",
-  "short_name": "الوتين",
-  "start_url": "index.html",
+  "short_name": "الوتين CMMS",
+  "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0b1220",
-  "theme_color": "#0f172a",
-  "dir": "rtl",
-  "lang": "ar"
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": []
 }

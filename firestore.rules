@@ -1,51 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAdmin() {
-      return request.auth != null && request.auth.token.role == 'admin';
+    function isSignedIn() {
+      return request.auth != null;
     }
-    function isHotelMember(hotelId) {
-      return request.auth != null && request.auth.token.hotelId == hotelId;
+    match /cmms_sync/{docId} {
+      allow read, write: if isSignedIn();
     }
-
     match /hotels/{hotelId} {
-      allow read: if isAdmin() || isHotelMember(hotelId);
-      allow write: if isAdmin();
-
-      match /departments/{deptId} {
-        allow read: if isAdmin() || isHotelMember(hotelId);
-        allow write: if isAdmin();
-      }
-
+      allow read, write: if isSignedIn();
       match /assets/{assetId} {
-        allow read: if true;
-        allow create, delete: if isAdmin();
-        allow update: if isAdmin() || isHotelMember(hotelId);
+        allow read, write: if isSignedIn();
       }
-
-      match /maintenance_requests/{reqId} {
-        allow create: if true;
-        allow read, update, delete: if isAdmin() || isHotelMember(hotelId);
+      match /orders/{orderId} {
+        allow read, write: if isSignedIn();
       }
-
-      match /work_orders/{woId} {
-        allow read, create, update: if isAdmin() || isHotelMember(hotelId);
-        allow delete: if isAdmin();
+      match /logs/{logId} {
+        allow read, write: if isSignedIn();
       }
-
-      match /unlisted_parts_requests/{reqId} {
-        allow read, create: if isAdmin() || isHotelMember(hotelId);
-        allow update, delete: if isAdmin();
-      }
-
-      match /notifications/{notifId} {
-        allow read, create, update: if isAdmin() || isHotelMember(hotelId);
-        allow delete: if isAdmin();
-      }
-    }
-
-    match /archives/{hotelId}/{year}/{docId} {
-      allow read, write: if isAdmin();
     }
   }
 }
