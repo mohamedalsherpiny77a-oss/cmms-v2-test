@@ -11,7 +11,6 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Bar: Always includes Install PWA, Language Switcher, Global Search, Notification Bell -->
     <header class="topbar">
       <div class="brand-mini">
         <div class="logo-mini" id="topLogoMini">الوتين</div>
@@ -21,14 +20,12 @@
           <button type="button" class="lang-btn" data-lang="ur">اردو</button>
         </div>
       </div>
-
       <div class="global-search-bar">
         <input id="globalSearchInput" type="search" placeholder="بحث في كل المعدات (اسم أو كود EQ-01)..." autocomplete="off" />
         <div id="globalSearchResults" class="search-dropdown" hidden></div>
       </div>
-
       <div class="inline-row">
-        <button type="button" id="installPwaBtn" class="btn btn-outline btn-sm">تثبيت التطبيق على الهاتف</button>
+        <button type="button" id="installPwaBtn" class="btn btn-outline btn-sm">تثبيت التطبيق على الهاتف / الكمبيوتر</button>
         <div class="notif-wrap">
           <button type="button" id="notifBellBtn" class="bell-btn" aria-label="الإشعارات">
             🔔 <span id="notifBadge" class="bell-badge">0</span>
@@ -38,7 +35,7 @@
       </div>
     </header>
 
-    <!-- View 1: Welcome & Role Login -->
+    <!-- View 1: Welcome -->
     <main id="welcomeView" class="card welcome-card">
       <div class="brand-header">
         <div class="logo-badge" id="welcomeLogoBadge">الوتين</div>
@@ -46,7 +43,6 @@
         <h1 class="brand-title" id="welcomeCompanyName" data-i18n="companyName">شركة الوتين</h1>
         <p class="brand-desc" data-i18n="systemTitle">نظام إدارة صيانة معدات المطابخ والمغاسل للفنادق</p>
       </div>
-
       <section>
         <label class="hint-text" data-i18n="chooseRole">اختر الصلاحية للدخول:</label>
         <div class="role-grid">
@@ -55,7 +51,6 @@
           <button type="button" class="role-btn" data-role="hotel" data-i18n="roleHotel">إدارة الفندق</button>
         </div>
       </section>
-
       <form id="loginForm">
         <div class="field-group">
           <label for="hotelCodeInput" data-i18n="hotelCodeLabel">كود الفندق:</label>
@@ -88,9 +83,7 @@
         <span class="badge badge-info" id="qrAssetCode">EQ-01</span>
         <span class="badge badge-success" id="qrAssetStatus">تعمل</span>
       </div>
-      <div class="asset-photo-box">
-        <span id="qrAssetPhotoFallback">صورة المعدة</span>
-      </div>
+      <div class="asset-photo-box"><span id="qrAssetPhotoFallback">صورة المعدة</span></div>
       <h2 id="qrAssetName">فرن كومبي ستيمر 10 صواني</h2>
       <ul class="asset-meta">
         <li><strong>الفندق:</strong> <span id="qrHotelName">دابل تري باي هيلتون مكه العزيزيه</span></li>
@@ -106,7 +99,7 @@
       <p id="qrRequestStatus" class="status-msg" role="status"></p>
     </section>
 
-    <!-- View 3: Departments Grid (After Role Login) -->
+    <!-- View 3: Departments Grid -->
     <section id="deptsView" class="workspace" hidden>
       <div class="workspace-head card">
         <div>
@@ -114,6 +107,7 @@
           <p id="wsSub" class="hint-text"></p>
         </div>
         <div class="inline-row">
+          <button type="button" id="openHotelPinsBtn" class="btn btn-secondary btn-sm" hidden>أرقام الدخول (PIN)</button>
           <button type="button" id="printHotelReportBtn" class="btn btn-warning btn-sm">تقرير الحالة العامة للفندق</button>
           <button type="button" id="logoutBtn" class="btn btn-outline btn-sm">خروج / تبديل الدور</button>
         </div>
@@ -132,19 +126,21 @@
       <div id="deptAssetsGrid" class="asset-list"></div>
     </section>
 
-    <!-- View 5: Single Equipment Detail (Matches Reference Screenshots) -->
+    <!-- View 5: Single Equipment Detail with Quick Dept/Asset Switchers -->
     <section id="assetDetailView" class="workspace" hidden>
-      <div class="workspace-head card">
-        <div>
-          <button type="button" id="backToDeptAssetsBtn" class="btn btn-secondary btn-sm">← العودة للمعدات</button>
-          <h2 id="detailAssetName" style="margin:8px 0 4px;">فرن كومبي ستيمر 10 صواني</h2>
-          <p id="detailAssetMeta" class="hint-text"></p>
-        </div>
-        <span id="detailAssetStatusBadge" class="badge badge-success">تعمل</span>
-      </div>
-
       <div class="card">
-        <label class="hint-text">تحديث حالة المعدة:</label>
+        <div class="inline-row" style="margin-bottom:10px;">
+          <button type="button" id="backToDeptAssetsBtn" class="btn btn-secondary btn-sm">← العودة للأقسام</button>
+          <select id="quickDeptSelect" style="flex:1;min-width:180px;"></select>
+          <select id="quickAssetSelect" style="flex:1;min-width:220px;"></select>
+        </div>
+        <div class="workspace-head">
+          <div>
+            <h2 id="detailAssetName" style="margin:4px 0;">فرن كومبي ستيمر 10 صواني</h2>
+            <p id="detailAssetMeta" class="hint-text"></p>
+          </div>
+          <span id="detailAssetStatusBadge" class="badge badge-success">تعمل</span>
+        </div>
         <div class="status-pills">
           <button type="button" class="status-pill ok" data-status="تعمل">• تعمل</button>
           <button type="button" class="status-pill warn" data-status="تحت الصيانة / متابعة">• تحت الصيانة / متابعة</button>
@@ -196,12 +192,12 @@
                 <option value="استبدال قطعة غيار">استبدال قطعة غيار</option>
                 <option value="فحص ومعايرة">فحص ومعايرة</option>
               </select>
-              <textarea id="woSummaryInput" rows="3" placeholder="تفاصيل الإصلاح وقطع الغيار المستخدمة..." required></textarea>
-              <div class="inline-row">
-                <input id="woPartCodeInput" type="text" placeholder="كود قطعة الغيار للخصم (اختياري)" />
+              <div id="woReplacePartWrap" class="inline-row" hidden>
+                <input id="woPartCodeInput" type="text" placeholder="كود القطعة المستبدلة" style="flex:1" />
                 <input id="woPartQtyInput" type="number" min="1" value="1" style="max-width:90px" />
               </div>
-              <button type="submit" class="btn btn-success btn-block">حفظ في سجل الصيانة وخصم المخزون</button>
+              <textarea id="woSummaryInput" rows="3" placeholder="تفاصيل الإصلاح وقطع الغيار المستخدمة..." required></textarea>
+              <button type="submit" class="btn btn-success btn-block">حفظ في سجل الصيانة</button>
             </form>
           </div>
           <div>
@@ -219,17 +215,37 @@
       <p id="wsStatus" class="status-msg" role="status"></p>
     </section>
 
-    <!-- QR Scanner Modal -->
+    <!-- Hotel PIN Modal (Hotel Manager Role) -->
+    <div id="hotelPinsModal" class="modal" hidden>
+      <div class="modal-box card">
+        <div class="modal-head">
+          <h3>تعديل أرقام الدخول (PIN) للفندق</h3>
+          <button type="button" id="closeHotelPinsBtn" class="icon-btn">✕</button>
+        </div>
+        <form id="hotelPinsForm" class="inline-form" style="margin-top:10px;">
+          <label>PIN الفني:</label><input id="hpPinTech" maxlength="4" />
+          <label>PIN المهندس:</label><input id="hpPinEng" maxlength="4" />
+          <label>PIN إدارة الفندق:</label><input id="hpPinHotel" maxlength="4" />
+          <button type="submit" class="btn btn-success btn-block">حفظ أرقام الدخول</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- QR Scanner Modal with Capture + Restart -->
     <div id="qrModal" class="modal" hidden>
       <div class="modal-box card">
         <div class="modal-head">
           <h3>مسح باركود المعدة (QR) بالكاميرا</h3>
           <button type="button" id="closeQrModalBtn" class="icon-btn">✕</button>
         </div>
-        <p class="hint-text">وجه الكاميرا نحو ملصق الباركود المثبت على المعدة، أو أدخل الكود/الرابط يدوياً.</p>
+        <p class="hint-text">وجه الكاميرا نحو ملصق الباركود، أو استخدم أزرار الالتقاط / إعادة التشغيل أو الإدخال اليدوي.</p>
         <div class="scanner-preview">
           <video id="qrVideo" autoplay playsinline muted></video>
           <span id="scannerPlaceholder">جاري فتح الكاميرا...</span>
+        </div>
+        <div class="inline-row" style="margin-bottom:10px;">
+          <button type="button" id="captureQrBtn" class="btn btn-warning btn-sm" style="flex:1">التقاط صورة الباركود</button>
+          <button type="button" id="restartQrBtn" class="btn btn-secondary btn-sm" style="flex:1">إعادة تشغيل الكاميرا</button>
         </div>
         <div class="inline-row">
           <input id="manualQrInput" type="text" placeholder="مثال: EQ-01 أو رابط QR" style="flex:1" />
@@ -246,8 +262,8 @@
           <button type="button" id="closeInstallModalBtn" class="icon-btn">✕</button>
         </div>
         <ul class="asset-meta">
-          <li><strong>أندرويد (Chrome):</strong> اضغط قائمة المتصفح (⋮) ثم اختر «تثبيت التطبيق / الإضافة إلى الشاشة الرئيسية».</li>
-          <li><strong>آيفون (Safari):</strong> اضغط زر المشاركة ثم اختر «إضافة إلى الشاشة الرئيسية».</li>
+          <li><strong>أندرويد (Chrome):</strong> اضغط قائمة المتصفح (⋮) ثم «تثبيت التطبيق».</li>
+          <li><strong>آيفون (Safari):</strong> اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».</li>
           <li><strong>الكمبيوتر:</strong> اضغط أيقونة التثبيت في شريط العنوان أعلى المتصفح.</li>
         </ul>
       </div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "alwateen-cmms-v3";
+const CACHE_NAME = "alwateen-cmms-v4";
 const ASSETS = [
   "index.html",
   "admin.html",
