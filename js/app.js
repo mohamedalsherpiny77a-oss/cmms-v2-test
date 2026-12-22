@@ -886,7 +886,13 @@ function togglePasswordVisibility(inputId, btnEl) {
     const reqBadge = document.getElementById('tab-req-count');
     const reqBtn = document.getElementById('mtab-btn-requests');
     if (reqBtn && reqBadge) {
-      reqBtn.innerHTML = `${t('tabRequests')} <span id="tab-req-count" style="background:#ef4444;color:#fff;padding:1px 7px;border-radius:999px;font-size:0.75rem;">${reqBadge.textContent}</span>`;
+      const prevCount = reqBadge.textContent || '0';
+      reqBtn.textContent = t('tabRequests') + ' ';
+      const newBadge = document.createElement('span');
+      newBadge.id = 'tab-req-count';
+      newBadge.style.cssText = 'background:#ef4444;color:#fff;padding:1px 7px;border-radius:999px;font-size:0.75rem;';
+      newBadge.textContent = prevCount;
+      reqBtn.appendChild(newBadge);
     }
     setText('mtab-btn-logs', t('tabLogs'));
 
@@ -1198,7 +1204,7 @@ function togglePasswordVisibility(inputId, btnEl) {
     triggerSystemAlert(alertTitle, alertBody, latest.id);
   }
 
-  const FIREBASE_CONFIG_REV = '2026-12-21-alwateen-v2';
+  const FIREBASE_CONFIG_REV = '2026-12-22-v7';
 
   const DEFAULT_FIREBASE_CONFIG_OBJ = {
     apiKey: "AIzaSyAMSgGfT978500cFGDMcG-Hs43sHP48JTo",
@@ -3589,30 +3595,6 @@ function togglePasswordVisibility(inputId, btnEl) {
 
 
   /* ================= STANDARD 21-MACHINE CATALOG WITH SPARE PARTS ================= */
-  const STANDARD_21_MACHINES_CATALOG = [
-    { code: 'EQ-01', name: 'فرن كومبي ستيمر 10 صواني', model: 'RATIONAL SCC', dept: 'المطبخ الرئيسي', power: '380V / 3Ph / 18.6kW', parts: [{ name: 'هيتر فرن 9kW', partNumber: 'OV-HT9', specs: '380V ستانلس', stock: 2 }, { name: 'مروحة توزيع حرارة', partNumber: 'OV-FN1', specs: '220V', stock: 1 }] },
-    { code: 'EQ-02', name: 'غسالة أطباق تجارية هوبرت', model: 'HOBART AMX', dept: 'قسم الاستيوارد', power: '380V / 3Ph / 14.5kW', parts: [{ name: 'هيتر بويلر 9kW', partNumber: 'DW-HB9', specs: '380V', stock: 2 }, { name: 'مضخة غسيل 1.5HP', partNumber: 'DW-PM15', specs: '380V', stock: 1 }] },
-    { code: 'EQ-03', name: 'قلاية بطاطس مزدوجة كهربائية', model: 'OZTI OSOEF 8090', dept: 'المطبخ الساخن', power: '380V / 3Ph / 16kW', parts: [{ name: 'هيتر قلاية غاطس 8kW', partNumber: 'FR-HT8', specs: '380V', stock: 2 }, { name: 'ثرموستات قلاية 200°C', partNumber: 'FR-TH200', specs: '3-Phase', stock: 2 }] },
-    { code: 'EQ-04', name: 'جريل مسطح كهربائي (Fry-Top)', model: 'OZTI FRY-TOP', dept: 'المطبخ الساخن', power: '380V / 3Ph / 9kW', parts: [{ name: 'هيتر جريل مسطح', partNumber: 'GR-HT3', specs: '3kW 220V', stock: 3 }, { name: 'ثرموستات جريل 300°C', partNumber: 'GR-TH300', specs: 'EGO', stock: 2 }] },
-    { code: 'EQ-05', name: 'حلة طبخ قلابه كهربائية', model: 'OZTI OKTEID 150', dept: 'المطبخ الرئيسي', power: '380V / 3Ph / 15kW', parts: [{ name: 'هيتر حلة قلابه', partNumber: 'TP-HT5', specs: '380V', stock: 2 }, { name: 'مفتاح أمان إمالة', partNumber: 'TP-SW1', specs: 'IP65', stock: 2 }] },
-    { code: 'EQ-06', name: 'مربع أرز ستانلس ستيل', model: 'RW-PRO 2026', dept: 'قسم الأرز', power: '380V / 3Ph / 9kW', parts: [{ name: 'هيتر سفلي 4500W', partNumber: 'RW-HT45', specs: '380V', stock: 3 }, { name: 'كونتاكتور 32 أمبير', partNumber: 'RW-CN32', specs: '220V Coil', stock: 3 }] },
-    { code: 'EQ-07', name: 'فرن بيتزا كهربائي دورين', model: 'IP GROUP STAR 60', dept: 'المخبز والبيتزا', power: '380V / 3Ph / 12kW', parts: [{ name: 'هيتر بيتزا 2000W', partNumber: 'PZ-HT2', specs: '220V', stock: 4 }, { name: 'ثرموستات 450°C', partNumber: 'PZ-TH450', specs: 'EGO', stock: 2 }] },
-    { code: 'EQ-08', name: 'فرادة / مقطعة عجين', model: 'VITELLA SPA M 36', dept: 'المخبز والحلواني', power: '380V / 3Ph / 1.5kW', parts: [{ name: 'مفتاح تشغيل/إيقاف', partNumber: 'VT-SW1', specs: '3Ph', stock: 2 }, { name: 'سير حركة داخلي', partNumber: 'VT-BLT1', specs: 'مطاط مقوى', stock: 2 }] },
-    { code: 'EQ-09', name: 'ميكروويف تجاري ثقيل', model: 'MENUMASTER 2100W', dept: 'البوفيه / التسخين', power: '220V / 1Ph / 3.2kW', parts: [{ name: 'مجنترون أصلي', partNumber: 'MM-MAG1', specs: 'High Power', stock: 2 }, { name: 'فيوز حراري عالي الجهد', partNumber: 'MM-FUS1', specs: '15A', stock: 4 }] },
-    { code: 'EQ-10', name: 'عجانة مخبز صناعية 60 لتر', model: 'SINMAG SM-60', dept: 'المخبز والحلواني', power: '380V / 3Ph / 3kW', parts: [{ name: 'سيور نقل حركة', partNumber: 'MX-BLT60', specs: 'V-Belt', stock: 3 }, { name: 'كونتاكتور موتور', partNumber: 'MX-CN25', specs: '25A', stock: 2 }] },
-    { code: 'EQ-11', name: 'ثلاجة تبريد 4 أبواب ستانلس', model: 'WILLIAMS-4D', dept: 'المطبخ البارد', power: '220V / 1Ph / 0.8kW', parts: [{ name: 'مروحة مبخر', partNumber: 'CH-FN22', specs: '220V', stock: 2 }, { name: 'ديجيتال كنترولر ديكسيل', partNumber: 'CH-DX1', specs: 'XR06CX', stock: 2 }] },
-    { code: 'EQ-12', name: 'فريزر تجميد أرضي (Walk-in)', model: 'BITZER-4EC', dept: 'مستودع المجمدات', power: '380V / 3Ph / 5.5HP', parts: [{ name: 'مروحة مكثف 400mm', partNumber: 'FZ-FN400', specs: '220V IP54', stock: 2 }, { name: 'هيتر إذابة ثلج', partNumber: 'FZ-DFH1', specs: '220V', stock: 2 }] },
-    { code: 'EQ-13', name: 'غلاية مياه ساخنة مركزية', model: 'BUNN-PRO', dept: 'البوفيه والضيافة', power: '220V / 1Ph / 4.5kW', parts: [{ name: 'هيتر غلاية 3kW', partNumber: 'BL-HT3', specs: '220V', stock: 2 }, { name: 'صمام دخول مياه', partNumber: 'BL-VLV1', specs: '220V', stock: 2 }] },
-    { code: 'EQ-14', name: 'ماكينة قهوة إسبريسو تجارية', model: 'LA CIMBALI M27', dept: 'الكوفي شوب', power: '220V / 1Ph / 3.8kW', parts: [{ name: 'جوان رأس قهوة', partNumber: 'CF-GSK1', specs: 'سيليكون', stock: 5 }, { name: 'سولينويد فالف', partNumber: 'CF-SOL1', specs: '220V', stock: 2 }] },
-    { code: 'EQ-15', name: 'بوتاجاز كهربائي 4 عيون', model: 'OZTI 4-PLATE', dept: 'المطبخ الساخن', power: '380V / 3Ph / 12kW', parts: [{ name: 'بلاطة تسخين مربعة 3kW', partNumber: 'ST-PL3', specs: '30x30cm', stock: 3 }, { name: 'مفتاح 7 سرعات', partNumber: 'ST-SW7', specs: 'EGO', stock: 3 }] },
-    { code: 'EQ-16', name: 'سخان بوفيه (Bain Marie)', model: 'BM-PRO 4', dept: 'البوفيه الساخن', power: '220V / 1Ph / 2.4kW', parts: [{ name: 'هيتر باني ماريه', partNumber: 'BM-HT2', specs: '220V', stock: 2 }, { name: 'ثرموستات 90°C', partNumber: 'BM-TH90', specs: 'EGO', stock: 2 }] },
-    { code: 'EQ-17', name: 'غسالة ملابس صناعية 50 كجم', model: 'PRIMUS-50', dept: 'المغسلة المركزية', power: '380V / 3Ph / 18kW', parts: [{ name: 'صمام صرف مياه', partNumber: 'WM-DRV1', specs: '220V', stock: 2 }, { name: 'رمان بلي طنبورة', partNumber: 'WM-BRG50', specs: 'Heavy Duty', stock: 2 }] },
-    { code: 'EQ-18', name: 'مجفف ملابس بخاري/كهربائي', model: 'PRIMUS-DX', dept: 'المغسلة المركزية', power: '380V / 3Ph / 24kW', parts: [{ name: 'هيتر مجفف', partNumber: 'DR-HT6', specs: '380V', stock: 2 }, { name: 'حساس حرارة أمان', partNumber: 'DR-THS1', specs: 'High Limit', stock: 2 }] },
-    { code: 'EQ-19', name: 'مكبس كوي بخاري صناعي', model: 'PRESS-PRO', dept: 'المغسلة المركزية', power: '380V / 3Ph / 6kW', parts: [{ name: 'صمام بخار', partNumber: 'PR-STM1', specs: '220V', stock: 2 }, { name: 'لباد كوي حراري', partNumber: 'PR-PAD1', specs: 'قياسي', stock: 2 }] },
-    { code: 'EQ-20', name: 'شفاط وهود مطبخ مركزي', model: 'EXH-5HP', dept: 'المطبخ الرئيسي', power: '380V / 3Ph / 3.7kW', parts: [{ name: 'سير مروحة شفط', partNumber: 'EX-BLT1', specs: 'B-Type', stock: 3 }, { name: 'كونتاكتور تشغيل', partNumber: 'EX-CN18', specs: '18A', stock: 2 }] },
-    { code: 'EQ-21', name: 'لوحة تحكم كهربائية رئيسية للمطبخ', model: 'MDP-KITCHEN', dept: 'غرفة الكهرباء', power: '380V / 3Ph', parts: [{ name: 'قاطع رئيسي MCCB 100A', partNumber: 'EL-MC100', specs: '3-Pole', stock: 1 }, { name: 'ريليه حماية فازة', partNumber: 'EL-PHR1', specs: '380V', stock: 2 }] }
-  ];
-
   function createStandard21AssetsForHotel(hotelId) {
     const baseTs = Date.now();
     return STANDARD_21_MACHINES_CATALOG.map((tpl, idx) => ({
@@ -3674,8 +3656,64 @@ function togglePasswordVisibility(inputId, btnEl) {
     showToast(`تم إنشاء الفندق وإضافة ${newHotelAssets.length} معدة بقطع غيارها تلقائياً ✅`);
   }
 
-  function deleteHotel(hotelId) {
+  async function verifyAdminPasswordForDelete(enteredPassword) {
+    const pass = String(enteredPassword || '').trim();
+    if (!pass) return false;
+    // 1) Try Firebase Auth re-authentication if admin is signed in with email
+    try {
+      const fbApp = typeof getFirebaseApp === 'function' ? getFirebaseApp(state.firebaseConfig) : null;
+      const authInst = fbApp && typeof firebase !== 'undefined' && firebase.auth ? firebase.auth(fbApp) : null;
+      const user = authInst && authInst.currentUser;
+      if (user && user.email) {
+        const cred = firebase.auth.EmailAuthProvider.credential(user.email, pass);
+        await user.reauthenticateWithCredential(cred);
+        return true;
+      }
+    } catch (_) {
+      // Fallback to local admin password hash check
+    }
+    // 2) Check against local adminAuth.passwordHash
+    try {
+      if (typeof hashSecret === 'function') {
+        const h = await hashSecret(pass);
+        if (state.adminAuth && state.adminAuth.passwordHash && h === state.adminAuth.passwordHash) return true;
+      }
+    } catch (_) {}
+    try {
+      if (typeof hashSecretSyncFallback === 'function') {
+        const hs = hashSecretSyncFallback(pass);
+        if (state.adminAuth && state.adminAuth.passwordHash && hs === state.adminAuth.passwordHash) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async function deleteHotel(hotelId) {
     if (currentRole !== 'admin' || state.hotels.length <= 1) return;
+    const hotel = state.hotels.find(h => h.id === hotelId);
+    const hotelName = hotel ? hotel.name : hotelId;
+    const assetCount = state.assets.filter(a => a.hotelId === hotelId).length;
+    const ok = window.confirm(
+      `تأكيد حذف الفندق:
+هل أنت متأكد من حذف فندق "${hotelName}" وجميع معداته (${assetCount} معدة)؟
+لا يمكن التراجع عن هذا الإجراء.`
+    );
+    if (!ok) return;
+
+    const enteredPass = window.prompt(
+      `لحذف الفندق "${hotelName}" نهائياً، أدخل الرقم السري الخاص بدخول الإدارة:`
+    );
+    if (!enteredPass) {
+      showToast('تم إلغاء الحذف: لم يتم إدخال الرقم السري', true);
+      return;
+    }
+
+    const isValid = await verifyAdminPasswordForDelete(enteredPass);
+    if (!isValid) {
+      showToast('الرقم السري غير صحيح. تم إلغاء حذف الفندق', true);
+      return;
+    }
+
     state.hotels = state.hotels.filter(h => h.id !== hotelId);
     state.assets = state.assets.filter(a => a.hotelId !== hotelId);
     saveState();
@@ -3783,6 +3821,15 @@ function togglePasswordVisibility(inputId, btnEl) {
 
   function deleteAsset(assetId) {
     if (currentRole !== 'admin') return;
+    const asset = state.assets.find(a => a.id === assetId);
+    const hotel = asset ? state.hotels.find(h => h.id === asset.hotelId) : null;
+    const assetName = asset ? asset.name : assetId;
+    const hotelLabel = hotel ? ` في فندق "${hotel.name}"` : '';
+    const ok = window.confirm(
+      `تأكيد حذف المعدة:
+هل أنت متأكد من حذف المعدة "${assetName}"${hotelLabel}؟`
+    );
+    if (!ok) return;
     state.assets = state.assets.filter(a => a.id !== assetId);
     saveState();
     showAdminDashboard();
@@ -4159,6 +4206,12 @@ function togglePasswordVisibility(inputId, btnEl) {
       );
       if (!ok) return;
       affectedAssets.forEach(a => { a.category = fallbackCat; });
+    } else {
+      const ok = window.confirm(
+        `تأكيد حذف القسم:
+هل أنت متأكد من حذف قسم "${catName}" من فندق "${hotel.name}"؟`
+      );
+      if (!ok) return;
     }
 
     cats.splice(idx, 1);
@@ -4233,6 +4286,11 @@ function togglePasswordVisibility(inputId, btnEl) {
       showToast('لا يمكن حذف قسم يحتوي على معدات — انقل المعدات أولاً', true);
       return;
     }
+    const ok = window.confirm(
+      `تأكيد حذف القسم:
+هل أنت متأكد من حذف قسم "${removed}" من فندق "${hotel.name}"؟`
+    );
+    if (!ok) return;
     cats.splice(idx, 1);
     saveState();
     renderCategoryManagerList();
@@ -4458,175 +4516,3 @@ function togglePasswordVisibility(inputId, btnEl) {
   }
 
   window.addEventListener('DOMContentLoaded', handleInitialRouting);
-
-/* =====================================================================
- * Al-Wateen CMMS v2 — Scalable Per-Hotel Firestore Data Layer (v3)
- * - Subcollections: hotels/{hotelId}, assets, orders, logs
- * - Pagination: loadHotelAssetsPage (25 per page)
- * - Auto-sync hook for active hotel & changed assets
- * ===================================================================== */
-const SCALABLE_SYNC_STATE = {
-  hotelUnsub: null,
-  lastAssetDoc: null,
-  pageSize: 25,
-  activeHotelId: null,
-  autoSyncTimer: null
-};
-
-function getScalableDb() {
-  if (typeof firestoreDb !== 'undefined' && firestoreDb) return firestoreDb;
-  if (window.firebase && firebase.firestore) return firebase.firestore();
-  return null;
-}
-
-function subscribeHotelOnly(hotelId, onUpdate) {
-  const db = getScalableDb();
-  if (!db || !hotelId) return null;
-  if (SCALABLE_SYNC_STATE.hotelUnsub) {
-    try { SCALABLE_SYNC_STATE.hotelUnsub(); } catch (e) {}
-    SCALABLE_SYNC_STATE.hotelUnsub = null;
-  }
-  SCALABLE_SYNC_STATE.activeHotelId = String(hotelId);
-  SCALABLE_SYNC_STATE.hotelUnsub = db
-    .collection('hotels')
-    .doc(String(hotelId))
-    .onSnapshot((snap) => {
-      if (snap.exists && typeof onUpdate === 'function') {
-        onUpdate({ id: snap.id, ...snap.data() });
-      }
-    }, (err) => {
-      console.warn('[AlWateen Scalable] subscribeHotelOnly error:', err);
-    });
-  return SCALABLE_SYNC_STATE.hotelUnsub;
-}
-
-async function saveSingleHotel(hotelObj) {
-  const db = getScalableDb();
-  if (!db || !hotelObj || !hotelObj.id) return false;
-  const payload = Object.assign({}, hotelObj, {
-    updatedAt: new Date().toISOString()
-  });
-  await db.collection('hotels').doc(String(hotelObj.id)).set(payload, { merge: true });
-  return true;
-}
-
-async function saveSingleAsset(hotelId, assetObj) {
-  const db = getScalableDb();
-  if (!db || !hotelId || !assetObj || !assetObj.id) return false;
-  const payload = Object.assign({}, assetObj, {
-    hotelId: String(hotelId),
-    updatedAt: new Date().toISOString()
-  });
-  await db
-    .collection('hotels')
-    .doc(String(hotelId))
-    .collection('assets')
-    .doc(String(assetObj.id))
-    .set(payload, { merge: true });
-  return true;
-}
-
-async function loadHotelAssetsPage(hotelId, options = {}) {
-  const db = getScalableDb();
-  if (!db || !hotelId) return { items: [], hasMore: false };
-  const pageSize = options.pageSize || SCALABLE_SYNC_STATE.pageSize;
-  const reset = Boolean(options.reset);
-  if (reset || SCALABLE_SYNC_STATE.activeHotelId !== String(hotelId)) {
-    SCALABLE_SYNC_STATE.lastAssetDoc = null;
-    SCALABLE_SYNC_STATE.activeHotelId = String(hotelId);
-  }
-  let q = db
-    .collection('hotels')
-    .doc(String(hotelId))
-    .collection('assets')
-    .orderBy('code')
-    .limit(pageSize);
-  if (SCALABLE_SYNC_STATE.lastAssetDoc) {
-    q = q.startAfter(SCALABLE_SYNC_STATE.lastAssetDoc);
-  }
-  const snap = await q.get();
-  const items = [];
-  snap.forEach((doc) => items.push({ id: doc.id, ...doc.data() }));
-  if (snap.docs.length > 0) {
-    SCALABLE_SYNC_STATE.lastAssetDoc = snap.docs[snap.docs.length - 1];
-  }
-  return { items, hasMore: snap.docs.length === pageSize };
-}
-
-async function saveSingleOrder(hotelId, orderObj) {
-  const db = getScalableDb();
-  if (!db || !hotelId || !orderObj || !orderObj.id) return false;
-  const payload = Object.assign({}, orderObj, {
-    hotelId: String(hotelId),
-    updatedAt: new Date().toISOString()
-  });
-  await db
-    .collection('hotels')
-    .doc(String(hotelId))
-    .collection('orders')
-    .doc(String(orderObj.id))
-    .set(payload, { merge: true });
-  return true;
-}
-
-async function saveSingleLog(hotelId, logObj) {
-  const db = getScalableDb();
-  if (!db || !hotelId || !logObj || !logObj.id) return false;
-  const payload = Object.assign({}, logObj, {
-    hotelId: String(hotelId),
-    createdAt: logObj.createdAt || new Date().toISOString()
-  });
-  await db
-    .collection('hotels')
-    .doc(String(hotelId))
-    .collection('logs')
-    .doc(String(logObj.id))
-    .set(payload, { merge: true });
-  return true;
-}
-
-/**
- * Syncs only the active hotel & active asset to subcollections (debounced).
- */
-function syncActiveScopeToSubcollections() {
-  const db = getScalableDb();
-  if (!db || typeof state === 'undefined') return;
-  clearTimeout(SCALABLE_SYNC_STATE.autoSyncTimer);
-  SCALABLE_SYNC_STATE.autoSyncTimer = setTimeout(async () => {
-    try {
-      const hId = (typeof currentHotelId !== 'undefined' && currentHotelId) || (state.hotels && state.hotels[0] && state.hotels[0].id);
-      if (hId && Array.isArray(state.hotels)) {
-        const hotelObj = state.hotels.find(h => String(h.id) === String(hId));
-        if (hotelObj) await saveSingleHotel(hotelObj);
-      }
-      const aId = (typeof currentAssetId !== 'undefined' && currentAssetId);
-      if (hId && aId && Array.isArray(state.assets)) {
-        const assetObj = state.assets.find(a => String(a.id) === String(aId));
-        if (assetObj) await saveSingleAsset(hId, assetObj);
-      }
-    } catch (e) {
-      console.warn('[AlWateen Scalable] autoSync skipped:', e && e.message ? e.message : e);
-    }
-  }, 600);
-}
-
-// Wrap saveState once if present
-if (typeof saveState === 'function' && !saveState._alwateenScalableWrapped) {
-  const _origSaveState = saveState;
-  saveState = function() {
-    const res = _origSaveState.apply(this, arguments);
-    try { syncActiveScopeToSubcollections(); } catch (e) {}
-    return res;
-  };
-  saveState._alwateenScalableWrapped = true;
-}
-
-window.AlWateenScalable = {
-  subscribeHotelOnly,
-  saveSingleHotel,
-  saveSingleAsset,
-  loadHotelAssetsPage,
-  saveSingleOrder,
-  saveSingleLog,
-  syncActiveScopeToSubcollections
-};
