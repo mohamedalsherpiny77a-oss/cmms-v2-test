@@ -657,6 +657,46 @@
     renderAdminSuppliersTab();
   }
 
+  // ضمان العرض التلقائي لتبويب الموردين بعد التحديث أو عند الضغط على الزر
+  function ensureSuppliersRenderedIfVisible() {
+    if (typeof state === 'undefined') return;
+    const el = document.getElementById('atab-suppliers');
+    if (!el) return;
+    if (!el.classList.contains('hidden') && !el.innerHTML.trim()) {
+      ensureSupplyState(state);
+      renderAdminSuppliersTab();
+    }
+  }
+
+  function setupAutoRenderWatchers() {
+    document.addEventListener('click', (e) => {
+      const target = e.target && e.target.closest ? e.target.closest('button, a, [data-tab]') : null;
+      if (!target) return;
+      const txt = (target.textContent || '').trim();
+      const dt = (target.getAttribute && (target.getAttribute('data-tab') || target.getAttribute('onclick') || '')) || '';
+      if (dt.includes('suppliers') || txt.includes('الموردين')) {
+        setTimeout(() => {
+          showAdminSuppliersTab();
+        }, 60);
+      }
+    }, true);
+
+    const el = document.getElementById('atab-suppliers');
+    if (el && typeof MutationObserver !== 'undefined') {
+      const obs = new MutationObserver(() => {
+        ensureSuppliersRenderedIfVisible();
+      });
+      obs.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+    }
+
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries++;
+      ensureSuppliersRenderedIfVisible();
+      if (tries >= 20) clearInterval(timer);
+    }, 300);
+  }
+
   window.AlwateenSupply = {
     ensureState: ensureSupplyState,
     addToCart: addToSupplierCart,
@@ -688,6 +728,7 @@
         renderSupplierPortal();
         updateCartFab();
       }
+      setupAutoRenderWatchers();
     }, 300);
   });
 })();
