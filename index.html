@@ -410,6 +410,7 @@
           <h3 id="heading-approved-parts" style="font-size: 1.05rem; font-weight: 800;">قطع الغيار المعتمدة للمعدة</h3>
           <button id="btn-add-part" class="btn btn-primary btn-sm hidden" onclick="openPartModal()">➕ إضافة قطعة غيار جديدة</button>
         </div>
+        <div style="margin-bottom:10px;"><button class="btn btn-outline btn-sm" id="btn-open-supplier-market" onclick="window.AlwateenSupply.openMarketplace()">🛒 البحث عن قطع الغيار لدى الموردين وطلب عرض سعر</button></div>
         <div id="parts-grid" class="grid-3"></div>
       </div>
 
@@ -550,6 +551,7 @@
         <button class="tab-btn" id="atab-btn-branding" onclick="switchAdminTab('branding')">🎨 الهوية البصرية والترحيب والهامش</button>
         <button class="tab-btn" id="atab-btn-security" onclick="switchAdminTab('security')">🔐 أرقام الفنادق وكلمات المرور</button>
         <button class="tab-btn" id="atab-btn-cloud" onclick="switchAdminTab('cloud')">☁️ الربط السحابي ورابط الإدارة</button>
+        <button class="tab-btn" id="atab-btn-suppliers" onclick="switchAdminTab('suppliers')">🏭 الموردين وعروض الأسعار</button>
       </div>
 
       <!-- Admin Tab 1: Hotels & Assets + Annual Excel Archive -->
@@ -688,6 +690,7 @@
       </div>
 
       <!-- Admin Tab 4: Cloud Sync & Direct Admin Link -->
+      <div id="atab-suppliers" class="hidden"></div>
       <div id="atab-cloud" class="hidden">
         <div class="grid-2">
           <div class="card">
@@ -1110,5 +1113,41 @@
   <script src="./js/catalog-21.js"></script>
   <script src="./js/app.js"></script>
 
+
+  <!-- Supplier Portal View -->
+  <section id="supplier-portal-view" class="hidden" style="max-width:1180px;margin:18px auto;padding:0 14px;"></section>
+
+  <!-- Floating Cart FAB -->
+  <button id="supplier-cart-fab" class="supplier-cart-fab hidden" onclick="window.AlwateenSupply.openCart()">
+    🛒 سلة عروض الأسعار <span id="supplier-cart-count" class="supplier-cart-badge">0</span>
+  </button>
+
+  <!-- Supplier Marketplace Modal -->
+  <div id="modal-supplier-market" class="modal hidden">
+    <div class="modal-content" style="max-width:960px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="font-weight:900;">سوق الموردين وقطع الغيار</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-supplier-market')">✕</button>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <select id="market-supplier-filter" style="max-width:260px;" onchange="window.AlwateenSupply.renderMarketplace()"></select>
+        <input id="market-search-input" type="text" placeholder="ابحث باسم القطعة أو الكود..." style="flex:1;min-width:200px;" oninput="window.AlwateenSupply.renderMarketplace()">
+      </div>
+      <div id="market-items-grid" class="grid-3"></div>
+    </div>
+  </div>
+
+  <!-- Quote Cart Modal -->
+  <div id="modal-quote-cart" class="modal hidden">
+    <div class="modal-content" style="max-width:920px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="font-weight:900;">سلة طلب عرض السعر (شامل ضريبة القيمة المضافة 15%)</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-quote-cart')">✕</button>
+      </div>
+      <div id="quote-cart-body"></div>
+    </div>
+  </div>
+
+<script src="js/suppliers.js"></script>
 </body>
 </html>
