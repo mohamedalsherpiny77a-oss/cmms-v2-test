@@ -51,12 +51,65 @@
   }
 
   function escapeH(v) {
-    return typeof escapeHtml === 'function' ? escapeHtml(String(v == null ? '' : v)) : String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    return typeof escapeHtml === 'function'
+      ? escapeHtml(String(v == null ? '' : v))
+      : String(v ?? '').replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+  }
+
+  function escapeJs(v) {
+    return String(v ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
   }
 
   function fmtMoney(n) {
     const num = Number(n) || 0;
     return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.س';
+  }
+
+  function simpleFallbackHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'fnv_' + (h >>> 0).toString(16);
+  }
+
+  async function hashPassword(password) {
+    const raw = String(password || '');
+    if (!raw) return '';
+    try {
+      if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+        const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+        return 'sha256_' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (_) {}
+    return simpleFallbackHash(raw);
+  }
+
+  async function verifyPassword(sup, password) {
+    const raw = String(password || '');
+    if (!sup) return false;
+    if (!sup.passwordHash && !sup.passwordPlain) return true;
+    if (sup.passwordHash) {
+      const candidate = await hashPassword(raw);
+      if (candidate === sup.passwordHash) return true;
+      if (simpleFallbackHash(raw) === sup.passwordHash) return true;
+      return false;
+    }
+    return sup.passwordPlain === raw;
+  }
+
+  function persistSupplyState(quoteDoc) {
+    if (typeof saveState === 'function') saveState();
+    try {
+      if (typeof db !== 'undefined' && db && typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        if (quoteDoc && quoteDoc.id) {
+          db.collection('supplier_quotes').doc(String(quoteDoc.id)).set(quoteDoc, { merge: true }).catch(() => {});
+        }
+      }
+    } catch (_) {}
   }
 
   function canAccessSupplierPricing() {
@@ -75,7 +128,7 @@
     const existing = state.supplierCart.find(c => c.supplierId === supplierId && c.itemId === itemId);
     if (existing) existing.qty += q;
     else state.supplierCart.push({ supplierId, itemId, qty: q });
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     updateCartFab();
     if (typeof showToast === 'function') showToast('تمت إضافة القطعة إلى سلة عروض الأسعار');
   }
@@ -87,7 +140,7 @@
     if (!row) return;
     row.qty += delta;
     if (row.qty <= 0) state.supplierCart.splice(idx, 1);
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     updateCartFab();
     renderQuoteCartModal();
   }
@@ -96,7 +149,7 @@
     if (typeof state === 'undefined') return;
     ensureSupplyState(state);
     state.supplierCart.splice(idx, 1);
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     updateCartFab();
     renderQuoteCartModal();
   }
@@ -159,7 +212,7 @@
             <div style="font-size:0.8rem;color:var(--accent);">المورد: ${escapeH(sup.companyName)}</div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;border-top:1px solid var(--border);">
               <strong style="font-size:1rem;">${fmtMoney(itm.price)}</strong>
-              <button class="btn btn-primary btn-sm" ${stock <= 0 ? 'disabled' : ''} onclick="window.AlwateenSupply.addToCart('${escapeH(sup.id)}','${escapeH(itm.id)}',1)">🛒 أضف للسلة</button>
+              <button class="btn btn-primary btn-sm" ${stock <= 0 ? 'disabled' : ''} onclick="window.AlwateenSupply.addToCart('${escapeJs(sup.id)}','${escapeJs(itm.id)}',1)">🛒 أضف للسلة</button>
             </div>
           </div>
         `);
@@ -312,7 +365,7 @@
       const vatAmount = Number((subtotal * VAT_RATE).toFixed(2));
       const totalWithVat = Number((subtotal + vatAmount).toFixed(2));
       const qId = 'RFQ-' + Date.now().toString(36).toUpperCase() + '-' + Math.floor(Math.random() * 90 + 10);
-      state.supplierQuotes.unshift({
+      const quoteDoc = {
         id: qId,
         createdAt: new Date().toISOString(),
         status: 'pending',
@@ -329,12 +382,14 @@
         vatRate: VAT_RATE,
         vatAmount,
         totalWithVat
-      });
+      };
+      state.supplierQuotes.unshift(quoteDoc);
+      persistSupplyState(quoteDoc);
       createdIds.push(qId);
     });
 
     state.supplierCart = [];
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     updateCartFab();
     renderAdminSuppliersTab();
     renderSupplierPortal();
@@ -354,7 +409,7 @@
           <td>${escapeH(itm.name)}</td>
           <td>${fmtMoney(itm.price)}</td>
           <td>${Number(itm.stock) || 0}</td>
-          <td><button class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.deleteSupplierItem('${escapeH(sup.id)}','${escapeH(itm.id)}')">حذف</button></td>
+          <td><button class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.deleteSupplierItem('${escapeJs(sup.id)}','${escapeJs(itm.id)}')">حذف</button></td>
         </tr>
       `).join('');
 
@@ -366,8 +421,8 @@
               <div style="font-size:0.8rem;color:var(--text-muted);">الرقم الضريبي: ${escapeH(sup.taxNumber || '—')} • الآيبان: <span dir="ltr">${escapeH(sup.iban || '—')}</span> • الدخول: <code>${escapeH(sup.username || '—')}</code></div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.toggleSupplierActive('${escapeH(sup.id)}')">${sup.active !== false ? 'إيقاف' : 'تفعيل'}</button>
-              <button class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.deleteSupplier('${escapeH(sup.id)}')">حذف المورد</button>
+              <button class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.toggleSupplierActive('${escapeJs(sup.id)}')">${sup.active !== false ? 'إيقاف' : 'تفعيل'}</button>
+              <button class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.deleteSupplier('${escapeJs(sup.id)}')">حذف المورد</button>
             </div>
           </div>
           <div style="margin-top:10px;overflow-x:auto;">
@@ -381,7 +436,7 @@
             <input id="add-itm-name-${escapeH(sup.id)}" type="text" placeholder="اسم القطعة" style="max-width:200px;">
             <input id="add-itm-price-${escapeH(sup.id)}" type="number" step="0.01" placeholder="السعر" style="max-width:110px;">
             <input id="add-itm-stock-${escapeH(sup.id)}" type="number" placeholder="المتاح" style="max-width:95px;">
-            <button class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.addSupplierItem('${escapeH(sup.id)}')">➕ إضافة صنف</button>
+            <button class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.addSupplierItem('${escapeJs(sup.id)}')">➕ إضافة صنف</button>
           </div>
         </div>
       `;
@@ -417,7 +472,7 @@
     `;
   }
 
-  function addSupplier() {
+  async function addSupplier() {
     if (typeof state === 'undefined') return;
     ensureSupplyState(state);
     const companyName = (document.getElementById('sup-company-name')?.value || '').trim();
@@ -430,13 +485,14 @@
       return;
     }
     const id = 'SUP-' + Date.now().toString(36).toUpperCase();
+    const passwordHash = password ? await hashPassword(password) : '';
     state.suppliers.push({
       id, companyName, taxNumber, iban, username,
-      passwordPlain: password,
+      passwordHash,
       active: true,
       items: []
     });
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     renderAdminSuppliersTab();
     if (typeof showToast === 'function') showToast('تمت إضافة المورد بنجاح');
   }
@@ -444,8 +500,13 @@
   function deleteSupplier(supId) {
     if (typeof state === 'undefined') return;
     ensureSupplyState(state);
+    if ((state.suppliers || []).length <= 1) {
+      if (typeof showToast === 'function') showToast('يجب الإبقاء على مورد واحد على الأقل');
+      return;
+    }
+    if (typeof confirm === 'function' && !confirm('هل أنت متأكد من حذف هذا المورد؟')) return;
     state.suppliers = (state.suppliers || []).filter(s => s.id !== supId);
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     renderAdminSuppliersTab();
   }
 
@@ -455,7 +516,7 @@
     const sup = (state.suppliers || []).find(s => s.id === supId);
     if (!sup) return;
     sup.active = sup.active === false ? true : false;
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     renderAdminSuppliersTab();
   }
 
@@ -466,12 +527,12 @@
     if (!sup) return;
     const code = (document.getElementById('add-itm-code-' + supId)?.value || '').trim();
     const name = (document.getElementById('add-itm-name-' + supId)?.value || '').trim();
-    const price = Number(document.getElementById('add-itm-price-' + supId)?.value || 0);
-    const stock = Number(document.getElementById('add-itm-stock-' + supId)?.value || 0);
+    const price = Math.max(0, Number(document.getElementById('add-itm-price-' + supId)?.value || 0));
+    const stock = Math.max(0, Number(document.getElementById('add-itm-stock-' + supId)?.value || 0));
     if (!name) return;
     sup.items = sup.items || [];
     sup.items.push({ id: 'ITM-' + Date.now().toString(36).toUpperCase(), code, name, price, stock, active: true });
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     renderAdminSuppliersTab();
     renderSupplierPortal();
   }
@@ -481,19 +542,22 @@
     ensureSupplyState(state);
     const sup = (state.suppliers || []).find(s => s.id === supId);
     if (!sup) return;
+    if (typeof confirm === 'function' && !confirm('هل أنت متأكد من حذف هذه القطعة؟')) return;
     sup.items = (sup.items || []).filter(i => i.id !== itemId);
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     renderAdminSuppliersTab();
     renderSupplierPortal();
   }
 
-  function loginSupplier(username, password) {
+  async function loginSupplier(username, password) {
     if (typeof state === 'undefined') return false;
     ensureSupplyState(state);
     const u = String(username || '').trim().toLowerCase();
     const p = String(password || '').trim();
-    const sup = (state.suppliers || []).find(s => String(s.username || '').toLowerCase() === u && (s.passwordPlain ? s.passwordPlain === p : true));
+    const sup = (state.suppliers || []).find(s => s.active !== false && String(s.username || '').toLowerCase() === u);
     if (!sup) return false;
+    const ok = await verifyPassword(sup, p);
+    if (!ok) return false;
     setActiveSupplierSession({ supplierId: sup.id, loggedAt: Date.now() });
     renderSupplierPortal();
     updateCartFab();
@@ -512,7 +576,7 @@
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
     q.status = status;
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState(q);
     renderSupplierPortal();
     renderAdminSuppliersTab();
   }
@@ -548,7 +612,7 @@
         <div style="margin-top:12px;overflow-x:auto;">
           <table class="quote-table">
             <thead><tr><th>الكود</th><th>القطعة</th><th>السعر</th><th>المتاح</th><th>حذف</th></tr></thead>
-            <tbody>${myItems.map(i => `<tr><td>${escapeH(i.code || '')}</td><td>${escapeH(i.name)}</td><td>${fmtMoney(i.price)}</td><td>${Number(i.stock) || 0}</td><td><button class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.deleteSupplierItem('${escapeH(sup.id)}','${escapeH(i.id)}')">حذف</button></td></tr>`).join('')}</tbody>
+            <tbody>${myItems.map(i => `<tr><td>${escapeH(i.code || '')}</td><td>${escapeH(i.name)}</td><td>${fmtMoney(i.price)}</td><td>${Number(i.stock) || 0}</td><td><button class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.deleteSupplierItem('${escapeJs(sup.id)}','${escapeJs(i.id)}')">حذف</button></td></tr>`).join('')}</tbody>
           </table>
         </div>
       </div>
@@ -560,7 +624,7 @@
               <div><strong>${escapeH(q.id)}</strong> — ${escapeH(q.hotelProfile?.hotelName || '')} (${escapeH(q.hotelProfile?.taxNumber || '')})</div>
               <div style="display:flex;gap:6px;align-items:center;">
                 <span class="badge badge-info">${escapeH(q.status)}</span>
-                <button class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.updateQuoteStatus('${escapeH(q.id)}','quoted')">تأكيد عرض السعر</button>
+                <button class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.updateQuoteStatus('${escapeJs(q.id)}','quoted')">تأكيد عرض السعر</button>
               </div>
             </div>
             <div style="font-size:0.84rem;margin-top:6px;">العنوان الوطني: ${escapeH(q.hotelProfile?.nationalAddress || '')} • الإجمالي شامل الضريبة (15%): <strong>${fmtMoney(q.totalWithVat)}</strong></div>
@@ -577,13 +641,19 @@
     if (!sup) return;
     const code = (document.getElementById('portal-itm-code')?.value || '').trim();
     const name = (document.getElementById('portal-itm-name')?.value || '').trim();
-    const price = Number(document.getElementById('portal-itm-price')?.value || 0);
-    const stock = Number(document.getElementById('portal-itm-stock')?.value || 0);
+    const price = Math.max(0, Number(document.getElementById('portal-itm-price')?.value || 0));
+    const stock = Math.max(0, Number(document.getElementById('portal-itm-stock')?.value || 0));
     if (!name) return;
     sup.items = sup.items || [];
     sup.items.push({ id: 'ITM-' + Date.now().toString(36).toUpperCase(), code, name, price, stock, active: true });
-    if (typeof saveState === 'function') saveState();
+    persistSupplyState();
     renderSupplierPortal();
+    renderAdminSuppliersTab();
+  }
+
+  function showAdminSuppliersTab() {
+    const el = document.getElementById('atab-suppliers');
+    if (el) el.classList.remove('hidden');
     renderAdminSuppliersTab();
   }
 
@@ -598,6 +668,7 @@
     openCart: openQuoteCartModal,
     submitQuoteRequests,
     renderAdminSuppliersTab,
+    showAdminSuppliersTab,
     addSupplier,
     deleteSupplier,
     toggleSupplierActive,
