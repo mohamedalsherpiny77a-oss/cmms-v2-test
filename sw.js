@@ -1,5 +1,5 @@
-const CACHE_NAME = 'alwateen-cmms-v21';
-const ASSETS = ["./", "./index.html", "./css/styles.css", "./js/catalog-21.js", "./js/app.js", "./manifest.json"];
+const CACHE_NAME = 'alwateen-cmms-v23';
+const ASSETS = ["./", "./index.html", "./supplier-portal.html", "./css/styles.css", "./js/catalog-21.js", "./js/app.js", "./js/suppliers.js", "./manifest.json"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
