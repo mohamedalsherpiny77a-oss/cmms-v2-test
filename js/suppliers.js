@@ -50,6 +50,20 @@
     return (state.suppliers || []).find(s => s.id === sess.supplierId) || null;
   }
 
+  function getRoleSafe() {
+    if (typeof currentRole !== 'undefined' && currentRole) return String(currentRole);
+    try {
+      const el = document.querySelector('[data-role]');
+      if (el) return el.getAttribute('data-role');
+    } catch (_) {}
+    return 'visitor';
+  }
+
+  function canRequestQuotes() {
+    const role = getRoleSafe();
+    return role === 'admin' || role === 'hotel_admin' || role === 'engineer' || role === 'manager' || role === 'hotel_manager';
+  }
+
   function escapeH(v) {
     return typeof escapeHtml === 'function'
       ? escapeHtml(String(v == null ? '' : v))
@@ -113,8 +127,8 @@
   }
 
   function canAccessSupplierPricing() {
-    const role = (typeof currentRole !== 'undefined') ? currentRole : 'visitor';
-    return role === 'admin' || role === 'hotel_admin' || role === 'engineer' || role === 'technician' || !!getActiveSupplierSession();
+    const role = getRoleSafe();
+    return role === 'admin' || role === 'hotel_admin' || role === 'engineer' || role === 'manager' || role === 'hotel_manager' || role === 'technician' || !!getActiveSupplierSession();
   }
 
   function addToSupplierCart(supplierId, itemId, qty) {
@@ -161,7 +175,7 @@
     ensureSupplyState(state);
     const totalQty = (state.supplierCart || []).reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
     badge.textContent = String(totalQty);
-    fab.classList.toggle('hidden', totalQty === 0 && !canAccessSupplierPricing());
+    fab.classList.toggle('hidden', !canAccessSupplierPricing() && totalQty === 0);
   }
 
   function openSupplierMarketplace(searchQuery) {
@@ -369,6 +383,7 @@
         id: qId,
         createdAt: new Date().toISOString(),
         status: 'pending',
+        requestedByRole: getRoleSafe(),
         hotelId: hKey,
         hotelProfile: { hotelName, taxNumber, nationalAddress },
         supplierId: g.supplier.id,
@@ -392,9 +407,114 @@
     persistSupplyState();
     updateCartFab();
     renderAdminSuppliersTab();
+    renderHotelEngineerSupplyPanel();
     renderSupplierPortal();
     if (typeof closeModal === 'function') closeModal('modal-quote-cart');
     if (typeof showToast === 'function') showToast('تم إرسال طلب عرض السعر (' + createdIds.join(', ') + ')');
+  }
+
+  function printQuote(quoteId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
+    if (!q) return;
+    const rows = (q.items || []).map(i => `
+      <tr>
+        <td>${escapeH(i.code || '')}</td>
+        <td>${escapeH(i.name)}</td>
+        <td>${Number(i.qty) || 1}</td>
+        <td>${fmtMoney(i.price)}</td>
+        <td>${fmtMoney((Number(i.price) || 0) * (Number(i.qty) || 1))}</td>
+      </tr>
+    `).join('');
+    const w = window.open('', '_blank', 'width=820,height=700');
+    if (!w) return;
+    w.document.write(`
+      <html dir="rtl" lang="ar"><head><title>طلب عرض سعر ${escapeH(q.id)}</title>
+      <style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:right}h2{margin:0 0 8px}.box{border:1px solid #ddd;padding:12px;border-radius:8px;margin-bottom:12px}</style>
+      </head><body>
+        <h2>طلب عرض سعر — ${escapeH(q.id)}</h2>
+        <div class="box">
+          <div><strong>الفندق:</strong> ${escapeH(q.hotelProfile?.hotelName || '')} | <strong>الرقم الضريبي:</strong> ${escapeH(q.hotelProfile?.taxNumber || '')}</div>
+          <div><strong>العنوان الوطني:</strong> ${escapeH(q.hotelProfile?.nationalAddress || '')}</div>
+          <div><strong>المورد:</strong> ${escapeH(q.supplierSnapshot?.companyName || '')} | <strong>الآيبان:</strong> ${escapeH(q.supplierSnapshot?.iban || '')}</div>
+        </div>
+        <table><thead><tr><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
+        <div style="margin-top:14px;text-align:left;line-height:1.9">
+          <div>المجموع الفرعي: <strong>${fmtMoney(q.subtotal)}</strong></div>
+          <div>ضريبة القيمة المضافة (15%): <strong>${fmtMoney(q.vatAmount)}</strong></div>
+          <div>الإجمالي شامل الضريبة: <strong>${fmtMoney(q.totalWithVat)}</strong></div>
+        </div>
+        <script>window.print();</script>
+      </body></html>
+    `);
+    w.document.close();
+  }
+
+  function renderHotelEngineerSupplyPanel() {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    if (!canRequestQuotes()) return;
+
+    const hKey = getHotelKey();
+    const myQuotes = (state.supplierQuotes || []).filter(q => !q.hotelId || q.hotelId === hKey || getRoleSafe() === 'admin');
+    const cartCount = (state.supplierCart || []).reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
+
+    const targets = [
+      document.getElementById('hotel-workspace'),
+      document.getElementById('engineer-workspace'),
+      document.getElementById('hotel-view'),
+      document.getElementById('engineer-view'),
+      document.getElementById('hotel-dashboard'),
+      document.getElementById('main-content')
+    ].filter(Boolean);
+
+    const role = getRoleSafe();
+    const isAdminPage = document.getElementById('atab-suppliers') && !document.getElementById('atab-suppliers').closest('.hidden');
+    if (role === 'admin' && isAdminPage && !targets.some(t => t.id === 'hotel-workspace' || t.id === 'engineer-workspace')) {
+      return;
+    }
+
+    const host = targets[0];
+    if (!host) return;
+
+    let panel = document.getElementById('alwateen-hotel-supply-panel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'alwateen-hotel-supply-panel';
+      panel.className = 'card';
+      panel.style.cssText = 'padding:16px;margin:16px 0;border:1px solid var(--border);border-radius:12px;';
+      host.prepend(panel);
+    }
+
+    const quotesRows = myQuotes.slice(0, 8).map(q => `
+      <tr>
+        <td><strong>${escapeH(q.id)}</strong></td>
+        <td>${escapeH(q.supplierSnapshot?.companyName || '')}</td>
+        <td>${fmtMoney(q.totalWithVat)}</td>
+        <td><span class="badge badge-info">${escapeH(q.status || 'pending')}</span></td>
+        <td><button class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة</button></td>
+      </tr>
+    `).join('');
+
+    panel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;font-weight:900;">🛒 الموردون وطلبات عروض الأسعار (شامل 15% VAT)</h3>
+          <div style="font-size:0.82rem;color:var(--text-muted);">اختر قطع الغيار من كتالوج الموردين وأرسل طلب عرض السعر باسم الفندق مباشرة.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openMarketplace()">🏪 سوق الموردين</button>
+          <button class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.openCart()">🧺 السلة (${cartCount})</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="quote-table">
+          <thead><tr><th>رقم الطلب</th><th>المورد</th><th>الإجمالي (15% VAT)</th><th>الحالة</th><th>طباعة</th></tr></thead>
+          <tbody>${quotesRows || '<tr><td colspan="5" style="color:var(--text-muted);">لا توجد طلبات عروض أسعار مسجلة لهذا الفندق بعد.</td></tr>'}</tbody>
+        </table>
+      </div>
+    `;
   }
 
   function renderAdminSuppliersTab() {
@@ -446,7 +566,10 @@
       <div class="card" style="padding:12px;margin-bottom:10px;">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <div><strong>${escapeH(q.id)}</strong> — الفندق: ${escapeH(q.hotelProfile?.hotelName || '')} → المورد: ${escapeH(q.supplierSnapshot?.companyName || '')}</div>
-          <span class="badge badge-info">${escapeH(q.status)}</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="badge badge-info">${escapeH(q.status)}</span>
+            <button class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة</button>
+          </div>
         </div>
         <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">الضريبي للفندق: ${escapeH(q.hotelProfile?.taxNumber || '')} • العنوان الوطني: ${escapeH(q.hotelProfile?.nationalAddress || '')}</div>
         <div style="margin-top:6px;font-size:0.88rem;">الإجمالي شامل الضريبة (15%): <strong>${fmtMoney(q.totalWithVat)}</strong></div>
@@ -579,6 +702,7 @@
     persistSupplyState(q);
     renderSupplierPortal();
     renderAdminSuppliersTab();
+    renderHotelEngineerSupplyPanel();
   }
 
   function renderSupplierPortal() {
@@ -657,15 +781,15 @@
     renderAdminSuppliersTab();
   }
 
-  // ضمان العرض التلقائي لتبويب الموردين بعد التحديث أو عند الضغط على الزر
   function ensureSuppliersRenderedIfVisible() {
     if (typeof state === 'undefined') return;
     const el = document.getElementById('atab-suppliers');
-    if (!el) return;
-    if (!el.classList.contains('hidden') && !el.innerHTML.trim()) {
+    if (el && !el.classList.contains('hidden') && !el.innerHTML.trim()) {
       ensureSupplyState(state);
       renderAdminSuppliersTab();
     }
+    renderHotelEngineerSupplyPanel();
+    updateCartFab();
   }
 
   function setupAutoRenderWatchers() {
@@ -675,17 +799,17 @@
       const txt = (target.textContent || '').trim();
       const dt = (target.getAttribute && (target.getAttribute('data-tab') || target.getAttribute('onclick') || '')) || '';
       if (dt.includes('suppliers') || txt.includes('الموردين')) {
-        setTimeout(() => {
-          showAdminSuppliersTab();
-        }, 60);
+        setTimeout(() => { showAdminSuppliersTab(); }, 60);
       }
+      setTimeout(() => {
+        renderHotelEngineerSupplyPanel();
+        updateCartFab();
+      }, 150);
     }, true);
 
     const el = document.getElementById('atab-suppliers');
     if (el && typeof MutationObserver !== 'undefined') {
-      const obs = new MutationObserver(() => {
-        ensureSuppliersRenderedIfVisible();
-      });
+      const obs = new MutationObserver(() => { ensureSuppliersRenderedIfVisible(); });
       obs.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
     }
 
@@ -693,7 +817,7 @@
     const timer = setInterval(() => {
       tries++;
       ensureSuppliersRenderedIfVisible();
-      if (tries >= 20) clearInterval(timer);
+      if (tries >= 25) clearInterval(timer);
     }, 300);
   }
 
@@ -707,6 +831,8 @@
     renderMarketplace: renderSupplierMarketplace,
     openCart: openQuoteCartModal,
     submitQuoteRequests,
+    printQuote,
+    renderHotelEngineerSupplyPanel,
     renderAdminSuppliersTab,
     showAdminSuppliersTab,
     addSupplier,
@@ -725,6 +851,7 @@
       if (typeof state !== 'undefined') {
         ensureSupplyState(state);
         renderAdminSuppliersTab();
+        renderHotelEngineerSupplyPanel();
         renderSupplierPortal();
         updateCartFab();
       }
