@@ -247,8 +247,8 @@
   }
 
   function getSupplierPortalUrl(supId) {
-    const base = window.location.origin + window.location.pathname;
-    return `${base}?supplierPortal=${encodeURIComponent(supId)}`;
+    const base = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+    return `${base}supplier-portal.html?id=${encodeURIComponent(supId)}`;
   }
 
   function openSupplierPortalById(supId) {
@@ -297,8 +297,7 @@
     }
     if (isHotelOrEngineerRole() || isAdminRole()) {
       buttons.push(`<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openMarketplace()">🏪 سوق الموردين</button>`);
-      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:#111827;" onclick="window.AlwateenSupply.openCart()">🧺 السلة (${cartQty})</button>`);
-      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:#111827;" onclick="window.AlwateenSupply.jumpToQuotesPanel()">📋 إدارة عروض الأسعار</button>`);
+      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCart()">🧺 السلة (${cartQty})</button>`);
       buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCustomPartModal()">🧩 طلب قطعة غير مدرجة</button>`);
     }
     fab.innerHTML = buttons.join('');
@@ -372,14 +371,14 @@
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.remove('hidden');
-    el.style.display = '';
+    el.style.display = 'flex';
   }
 
   function closeModalEl(id) {
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.add('hidden');
-    el.style.display = '';
+    el.style.display = 'none';
   }
 
   function addToSupplierCart(supplierId, itemId, qty) {
@@ -908,23 +907,13 @@
     const myCustom = (state.customPartRequests || []).filter(r => isAdminRole() || !r.hotelId || r.hotelId === hKey);
     const cartCount = (state.supplierCart || []).reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
 
-    const adminView = document.getElementById('view-admin');
-    const isAdminVisible = adminView && !adminView.classList.contains('hidden');
-    if (isAdminVisible && isAdminRole()) {
-      const existingPanel = document.getElementById('alwateen-hotel-supply-panel');
-      if (existingPanel) existingPanel.remove();
-      return;
-    }
-
     const host =
       document.getElementById('hotel-workspace') ||
       document.getElementById('engineer-workspace') ||
       document.getElementById('hotel-view') ||
       document.getElementById('engineer-view') ||
-      document.getElementById('view-hotel') ||
-      document.getElementById('view-engineer') ||
-      document.getElementById('view-responsible') ||
-      document.getElementById('view-technician');
+      document.getElementById('main-content') ||
+      document.body;
 
     if (!host) return;
 
@@ -962,7 +951,7 @@
         <td>${r.quotedPrice ? fmtMoney(r.quotedTotalWithVat || r.quotedPrice) : 'بانتظار التسعير'}</td>
         <td><span class="badge badge-info">${escapeH(statusLabel(r.status))}</span></td>
         <td>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">${r.status === 'pending_hotel_approval' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}')">✔ اعتماد للتنفيذ</button>` : ''}<button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printCustomPartRequest('${escapeJs(r.id)}')">🖨️ طباعة</button></div>
+          ${r.status === 'pending_hotel_approval' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}')">✔ اعتماد للتنفيذ</button>` : '—'}
         </td>
       </tr>
     `).join('');
@@ -1183,30 +1172,7 @@
 
   function logoutSupplier() {
     setActiveSupplierSession(null);
-    try {
-      const url = new URL(window.location.href);
-      if (url.searchParams.has('supplierPortal')) {
-        url.searchParams.delete('supplierPortal');
-        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
-      }
-    } catch (_) {}
-    const panel = document.getElementById('supplier-portal-view');
-    if (panel) panel.classList.add('hidden');
-    document.querySelectorAll('section[id^="view-"]').forEach(el => {
-      if (el && el.dataset && el.dataset.supHidden === '1') {
-        el.classList.remove('hidden');
-        delete el.dataset.supHidden;
-      }
-    });
-    if (typeof currentRole !== 'undefined' && currentRole && currentRole !== 'welcome') {
-      const roleView = document.getElementById('view-' + currentRole);
-      if (roleView) roleView.classList.remove('hidden');
-    } else {
-      const welcome = document.getElementById('view-welcome');
-      if (welcome) welcome.classList.remove('hidden');
-    }
     refreshAllSupplyViews();
-    if (typeof showToast === 'function') showToast('تم الخروج من بوابة المورد');
   }
 
   function renderSupplierPortal() {
@@ -1238,7 +1204,7 @@
             <h2 style="margin:0;font-weight:900;">بوابة المورد: ${escapeH(sup.companyName)}</h2>
             <div style="font-size:0.82rem;color:var(--text-muted);">الرقم الضريبي: ${escapeH(sup.taxNumber || '—')} • الآيبان: <span dir="ltr">${escapeH(sup.iban || '—')}</span></div>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.logout()">↩ خروج والعودة للنظام</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.logout()">إغلاق بوابة المورد</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
           <input id="portal-itm-code" type="text" placeholder="كود القطعة" style="max-width:130px;">
@@ -1282,12 +1248,8 @@
                 <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}')">رفض</button>
               ` : ''}
               ${q.status === 'approved_for_execution' ? `
-                <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierMarkExecuted('${escapeJs(q.id)}')">🚀 تأكيد التوريد</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierMarkExecuted('${escapeJs(q.id)}')">🚀 بدء / تأكيد التنفيذ</button>
               ` : ''}
-              ${q.status === 'executed' ? `
-                <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.supplierCloseQuote('${escapeJs(q.id)}')">🔒 إغلاق الطلب</button>
-              ` : ''}
-              <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة</button>
             </div>
           </div>
         `).join('') || '<div style="color:var(--text-muted);">لا توجد طلبات واردة حالياً.</div>'}
@@ -1307,9 +1269,7 @@
               <input id="cp-price-${escapeH(r.id)}" type="number" step="0.01" value="${Number(r.quotedPrice) || 0}" placeholder="سعر الوحدة" style="max-width:130px;">
               <input id="cp-sup-note-${escapeH(r.id)}" type="text" value="${escapeH(r.supplierNotes || '')}" placeholder="ملاحظة المورد" style="flex:1;min-width:180px;">
               ${r.status === 'pending_supplier' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierQuoteCustomPart('${escapeJs(r.id)}')">✔ إرسال السعر للفندق</button>` : ''}
-              ${r.status === 'approved_for_execution' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierExecuteCustomPart('${escapeJs(r.id)}')">🚀 تأكيد التوريد</button>` : ''}
-              ${r.status === 'executed' ? `<button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.supplierCloseCustomPart('${escapeJs(r.id)}')">🔒 إغلاق الطلب</button>` : ''}
-              <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printCustomPartRequest('${escapeJs(r.id)}')">🖨️ طباعة</button>
+              ${r.status === 'approved_for_execution' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierExecuteCustomPart('${escapeJs(r.id)}')">🚀 تأكيد التنفيذ</button>` : ''}
             </div>
           </div>
         `).join('') || '<div style="color:var(--text-muted);">لا توجد طلبات قطع غير مدرجة.</div>'}
@@ -1348,32 +1308,17 @@
     renderSupplierPortal();
   }
 
-  function activateStandaloneSupplierMode(supId) {
-    if (typeof state === 'undefined') return;
-    ensureSupplyState(state);
-    const sup = (state.suppliers || []).find(s => s.id === supId);
-    if (!sup) return;
-    setActiveSupplierSession({ supplierId: sup.id, loggedAt: Date.now(), viaQuery: true });
-    document.querySelectorAll('section[id^="view-"], header, nav, footer, .app-footer, #alwateen-hotel-supply-panel, #alwateen-supplier-fab, #supplier-cart-fab').forEach(el => {
-      if (el && el.id !== 'supplier-portal-view') {
-        el.dataset.supHidden = '1';
-        el.classList.add('hidden');
-        if (el.tagName === 'HEADER' || el.tagName === 'NAV' || el.tagName === 'FOOTER' || el.classList.contains('app-footer')) {
-          el.style.display = 'none';
-        }
-      }
-    });
-    const fab = document.getElementById('alwateen-supplier-fab');
-    if (fab) fab.style.display = 'none';
-    renderSupplierPortal();
-  }
-
   function checkQuerySupplierPortal() {
     try {
       const params = new URLSearchParams(window.location.search || '');
       const supId = params.get('supplierPortal');
       if (supId && typeof state !== 'undefined') {
-        activateStandaloneSupplierMode(supId);
+        ensureSupplyState(state);
+        const sup = (state.suppliers || []).find(s => s.id === supId);
+        if (sup) {
+          setActiveSupplierSession({ supplierId: sup.id, loggedAt: Date.now(), viaQuery: true });
+          renderSupplierPortal();
+        }
       }
     } catch (_) {}
   }
@@ -1404,18 +1349,6 @@
     }, 350);
   }
 
-  
-  function jumpToQuotesPanel() {
-    renderHotelEngineerSupplyPanel();
-    const panel = document.getElementById('alwateen-hotel-supply-panel');
-    if (panel) {
-      panel.classList.remove('hidden');
-      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      openQuoteCartModal();
-    }
-  }
-
   window.AlwateenSupply = {
     ensureState: ensureSupplyState,
     addToCart: addToSupplierCart,
@@ -1443,7 +1376,6 @@
     renderAdminSuppliersTab,
     showAdminSuppliersTab,
     jumpToAdminSuppliers,
-    jumpToQuotesPanel,
     openSupplierPortalById,
     copySupplierPortalLink,
     closeModalEl,
