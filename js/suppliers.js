@@ -94,6 +94,61 @@
     return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.س';
   }
 
+
+  function supplierCloseQuote(quoteId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
+    if (!q) return;
+    q.status = 'closed';
+    q.closedAt = new Date().toISOString();
+    persistSupplyState(q);
+    refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم إغلاق الطلب بعد التوريد');
+  }
+
+  function supplierCloseCustomPart(reqId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const r = (state.customPartRequests || []).find(x => x.id === reqId);
+    if (!r) return;
+    r.status = 'closed';
+    r.closedAt = new Date().toISOString();
+    persistSupplyState(null, r);
+    refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم إغلاق طلب القطعة بعد التوريد');
+  }
+
+  function printCustomPartRequest(reqId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const r = (state.customPartRequests || []).find(x => x.id === reqId);
+    if (!r) return;
+    const w = window.open('', '_blank', 'width=820,height=700');
+    if (!w) return;
+    const total = r.quotedTotalWithVat || ((Number(r.quotedPrice) || 0) * (Number(r.qty) || 1) * (1 + VAT_RATE));
+    w.document.write(`
+      <html dir="rtl" lang="ar"><head><title>طلب قطعة غير مدرجة ${escapeH(r.id)}</title>
+      <style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:right}.box{border:1px solid #ddd;padding:12px;border-radius:8px;margin-bottom:12px}img{max-width:180px;max-height:180px;border:1px solid #ccc;border-radius:6px;margin-left:8px}</style>
+      </head><body>
+        <h2>طلب قطعة غيار غير مدرجة — ${escapeH(r.id)}</h2>
+        <div class="box">
+          <div><strong>الفندق:</strong> ${escapeH(r.hotelName || '')}</div>
+          <div><strong>المورد:</strong> ${escapeH(r.supplierName || '')}</div>
+          <div><strong>الحالة:</strong> ${escapeH(statusLabel(r.status))}</div>
+        </div>
+        <table><thead><tr><th>القطعة</th><th>الكود</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي (15% VAT)</th></tr></thead>
+        <tbody><tr><td>${escapeH(r.partName)}</td><td>${escapeH(r.partNumber)}</td><td>${Number(r.qty) || 1}</td><td>${fmtMoney(r.quotedPrice)}</td><td>${fmtMoney(total)}</td></tr></tbody></table>
+        <div style="margin-top:14px;">
+          ${r.partImage ? `<img src="${r.partImage}" alt="صورة القطعة">` : ''}
+          ${r.nameplateImage ? `<img src="${r.nameplateImage}" alt="بيانات المعدة">` : ''}
+        </div>
+        <script>window.print();</script>
+      </body></html>
+    `);
+    w.document.close();
+  }
+
   function statusLabel(st) {
     const map = {
       pending_supplier: 'بانتظار مراجعة المورد',
@@ -907,7 +962,7 @@
         <td>${r.quotedPrice ? fmtMoney(r.quotedTotalWithVat || r.quotedPrice) : 'بانتظار التسعير'}</td>
         <td><span class="badge badge-info">${escapeH(statusLabel(r.status))}</span></td>
         <td>
-          ${r.status === 'pending_hotel_approval' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}')">✔ اعتماد للتنفيذ</button>` : '—'}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">${r.status === 'pending_hotel_approval' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}')">✔ اعتماد للتنفيذ</button>` : ''}<button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printCustomPartRequest('${escapeJs(r.id)}')">🖨️ طباعة</button></div>
         </td>
       </tr>
     `).join('');
@@ -1204,7 +1259,10 @@
                 <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}')">رفض</button>
               ` : ''}
               ${q.status === 'approved_for_execution' ? `
-                <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierMarkExecuted('${escapeJs(q.id)}')">🚀 بدء / تأكيد التنفيذ</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierMarkExecuted('${escapeJs(q.id)}')">🚀 تأكيد التوريد</button>
+              ` : ''}
+              ${q.status === 'executed' ? `
+                <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.supplierCloseQuote('${escapeJs(q.id)}')">🔒 إغلاق الطلب</button>
               ` : ''}
             </div>
           </div>
@@ -1225,7 +1283,8 @@
               <input id="cp-price-${escapeH(r.id)}" type="number" step="0.01" value="${Number(r.quotedPrice) || 0}" placeholder="سعر الوحدة" style="max-width:130px;">
               <input id="cp-sup-note-${escapeH(r.id)}" type="text" value="${escapeH(r.supplierNotes || '')}" placeholder="ملاحظة المورد" style="flex:1;min-width:180px;">
               ${r.status === 'pending_supplier' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierQuoteCustomPart('${escapeJs(r.id)}')">✔ إرسال السعر للفندق</button>` : ''}
-              ${r.status === 'approved_for_execution' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierExecuteCustomPart('${escapeJs(r.id)}')">🚀 تأكيد التنفيذ</button>` : ''}
+              ${r.status === 'approved_for_execution' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierExecuteCustomPart('${escapeJs(r.id)}')">🚀 تأكيد التوريد</button>` : ''}
+              ${r.status === 'executed' ? `<button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.supplierCloseCustomPart('${escapeJs(r.id)}')">🔒 إغلاق الطلب</button>` : ''}
             </div>
           </div>
         `).join('') || '<div style="color:var(--text-muted);">لا توجد طلبات قطع غير مدرجة.</div>'}
@@ -1264,17 +1323,26 @@
     renderSupplierPortal();
   }
 
+  function activateStandaloneSupplierMode(supId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const sup = (state.suppliers || []).find(s => s.id === supId);
+    if (!sup) return;
+    setActiveSupplierSession({ supplierId: sup.id, loggedAt: Date.now(), viaQuery: true });
+    document.querySelectorAll('section[id^="view-"], #alwateen-hotel-supply-panel, #alwateen-supplier-fab').forEach(el => {
+      if (el && el.id !== 'supplier-portal-view') el.classList.add('hidden');
+    });
+    const fab = document.getElementById('alwateen-supplier-fab');
+    if (fab) fab.style.display = 'none';
+    renderSupplierPortal();
+  }
+
   function checkQuerySupplierPortal() {
     try {
       const params = new URLSearchParams(window.location.search || '');
       const supId = params.get('supplierPortal');
       if (supId && typeof state !== 'undefined') {
-        ensureSupplyState(state);
-        const sup = (state.suppliers || []).find(s => s.id === supId);
-        if (sup) {
-          setActiveSupplierSession({ supplierId: sup.id, loggedAt: Date.now(), viaQuery: true });
-          renderSupplierPortal();
-        }
+        activateStandaloneSupplierMode(supId);
       }
     } catch (_) {}
   }
@@ -1337,6 +1405,9 @@
     hotelApproveCustomPart,
     supplierExecuteCustomPart,
     printQuote,
+    printCustomPartRequest,
+    supplierCloseQuote,
+    supplierCloseCustomPart,
     renderHotelEngineerSupplyPanel,
     renderAdminSuppliersTab,
     showAdminSuppliersTab,
