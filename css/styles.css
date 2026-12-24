@@ -679,3 +679,23 @@
   border: 1px solid rgba(148, 163, 184, 0.24) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
 }
+
+
+/* v22 Polish: Clean wrapping & pill spacing for equipment metadata line */
+.asset-meta-line,
+.machine-specs,
+.equipment-specs,
+[class*="asset-spec"],
+[class*="meta-row"] {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px 14px !important;
+  align-items: center !important;
+  line-height: 1.7 !important;
+  margin-top: 8px !important;
+}
+#view-hotel-admin .card,
+#view-responsible .card,
+#view-engineer .card {
+  overflow-wrap: anywhere;
+}
