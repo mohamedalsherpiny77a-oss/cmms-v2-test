@@ -1126,8 +1126,8 @@
   <div id="modal-supplier-market" class="modal hidden">
     <div class="modal-content" style="max-width:960px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="font-weight:900;">سوق الموردين وقطع الغيار</h3>
-        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-supplier-market')">✕</button>
+        <h3 style="font-weight:900;margin:0;">سوق الموردين وقطع الغيار</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openCart()">🧺 السلة وعروض الأسعار</button><button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.closeModalEl('modal-supplier-market')">✕</button></div>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
         <select id="market-supplier-filter" style="max-width:260px;" onchange="window.AlwateenSupply.renderMarketplace()"></select>
