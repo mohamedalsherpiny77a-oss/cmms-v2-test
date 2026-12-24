@@ -287,7 +287,7 @@
     }
 
     /* Notification Bell */
-    .bell-wrapper { position: relative; }
+    .bell-wrapper { position: relative; display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
     .bell-btn {
       position: relative;
       background: #1e293b;
@@ -698,4 +698,15 @@
 #view-responsible .card,
 #view-engineer .card {
   overflow-wrap: anywhere;
+}
+
+#btn-quotes-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  height: 42px;
+  flex-shrink: 0;
 }
