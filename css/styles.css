@@ -572,7 +572,7 @@
 }
 
 
-/* v10 Fix: Market Modal, Quote Cart, RTL & Buttons */
+/* v14 Clean: Modals, RTL, Tables & Admin Tabs */
 #modal-supplier-market.modal,
 #modal-quote-cart.modal,
 #modal-custom-part.modal {
@@ -629,42 +629,9 @@
   border: 1px solid rgba(148, 163, 184, 0.22) !important;
   padding: 8px 10px !important;
   vertical-align: middle !important;
-  white-space: nowrap;
 }
-.quote-table td:first-child {
-  white-space: normal;
-}
-#alwateen-supplier-fab {
-  position: fixed !important;
-  bottom: 18px !important;
-  left: 18px !important;
-  z-index: 9998 !important;
-  display: flex !important;
-  gap: 8px !important;
-  flex-wrap: wrap !important;
-  direction: rtl !important;
-}
-#alwateen-supplier-fab .btn {
-  white-space: nowrap !important;
-}
-
-
-/* v11 Fix: Admin tabs wrapping & clean spacing */
 #atab-btn-suppliers,
-.admin-tabs .tab-btn,
 [id^="atab-btn-"] {
   white-space: nowrap !important;
   flex-shrink: 0 !important;
-}
-.admin-tabs,
-[class*="admin-tab"] {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  gap: 8px !important;
-}
-#alwateen-hotel-supply-panel {
-  margin-bottom: 20px !important;
-  background: #111827 !important;
-  border: 1px solid rgba(148, 163, 184, 0.25) !important;
-  border-radius: 14px !important;
 }
