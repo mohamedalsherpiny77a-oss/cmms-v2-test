@@ -302,7 +302,7 @@
     if (isAdminRole()) {
       buttons.push(`<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.jumpToAdminSuppliers()">🏭 الموردون</button>`);
     }
-    if (isHotelOrEngineerRole() || isAdminRole()) {
+    if (isHotelOrEngineerRole() && !isAdminRole()) {
       buttons.push(`<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openMarketplace()">🏪 سوق الموردين</button>`);
       buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCart()">🧺 السلة (${cartQty})</button>`);
       buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCustomPartModal()">🧩 طلب قطعة غير مدرجة</button>`);
@@ -715,7 +715,7 @@
     ensureSupplyState(state);
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
-    const noteEl = document.getElementById('hotel-quote-note-' + quoteId);
+    const noteEl = document.getElementById('hotel-quote-note-' + quoteId) || document.getElementById('trk-note-' + quoteId);
     if (noteEl) q.hotelNotes = noteEl.value.trim();
     q.status = 'approved_for_execution';
     q.hotelApprovedAt = new Date().toISOString();
@@ -1406,6 +1406,7 @@
     }
     bindModalBackdropClose();
     renderQuotesTrackerBody();
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
     openModalEl('modal-quotes-tracker');
   }
 
@@ -1431,7 +1432,7 @@
         <td>${fmtMoney(q.totalWithVat)}</td>
         <td><span class="badge badge-info">${escapeH(stageLabel(q.status))}</span></td>
         <td style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${canDecide && (q.status === 'pending_hotel_approval' || q.status === 'quoted') ? `
+          ${canDecide && (q.status === 'pending_hotel_approval' || q.status === 'quoted' || q.status === 'pending_hotel') ? `
             <input id="trk-note-${escapeH(q.id)}" type="text" placeholder="ملاحظة تعديل/قبول" style="max-width:140px;">
             <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">قبول</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.requestQuoteRevision('${escapeJs(q.id)}')">تعديل</button>
