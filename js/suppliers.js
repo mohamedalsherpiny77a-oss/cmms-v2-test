@@ -70,7 +70,7 @@
 
   function isHotelOrEngineerRole() {
     const r = getRoleSafe();
-    return r === 'hotel_admin' || r === 'hotel_manager' || r === 'manager' || r === 'engineer' || r === 'supervisor';
+    return r === 'hotel_admin' || r === 'hotel_manager' || r === 'manager' || r === 'engineer' || r === 'responsible' || r === 'supervisor';
   }
 
   function canAccessSupplierPricing() {
@@ -933,13 +933,21 @@
     const myCustom = (state.customPartRequests || []).filter(r => isAdminRole() || !r.hotelId || r.hotelId === hKey);
     const cartCount = (state.supplierCart || []).reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
 
+    const adminView = document.getElementById('view-admin');
+    if (adminView && !adminView.classList.contains('hidden')) {
+      const existing = document.getElementById('alwateen-hotel-supply-panel');
+      if (existing) existing.remove();
+      return;
+    }
+
     const host =
       document.getElementById('hotel-workspace') ||
       document.getElementById('engineer-workspace') ||
-      document.getElementById('hotel-view') ||
-      document.getElementById('engineer-view') ||
-      document.getElementById('main-content') ||
-      document.body;
+      document.getElementById('view-hotel-admin') ||
+      document.getElementById('view-responsible') ||
+      document.getElementById('view-engineer') ||
+      document.getElementById('view-hotel') ||
+      document.getElementById('main-content');
 
     if (!host) return;
 
@@ -949,7 +957,7 @@
       panel.id = 'alwateen-hotel-supply-panel';
       panel.className = 'card';
       panel.style.cssText = 'padding:16px;margin:16px 0;border:1px solid var(--border);border-radius:12px;';
-      host.prepend(panel);
+      const hdr = host.querySelector('.topbar, header, .app-header'); if (hdr && hdr.nextSibling) { host.insertBefore(panel, hdr.nextSibling); } else { host.appendChild(panel); }
     }
 
     const quotesRows = myQuotes.slice(0, 10).map(q => `
@@ -1539,4 +1547,78 @@
     const el = document.getElementById(id);
     if (el) { el.classList.add('hidden'); el.classList.remove('open'); }
   };
+})();
+
+
+(function () {
+  function getSupplyBellItems() {
+    if (typeof state === 'undefined') return [];
+    ensureSupplyState(state);
+    const out = [];
+    const role = getRoleSafe();
+    const hKey = getHotelKey();
+    (state.supplierQuotes || []).forEach(q => {
+      const sameHotel = isAdminRole() || !q.hotelId || q.hotelId === hKey;
+      if (!sameHotel) return;
+      if (q.status === 'pending_hotel_approval' || q.status === 'quoted') {
+        out.push({
+          id: 'SQ-' + q.id,
+          hotelId: q.hotelId || hKey,
+          assetId: '',
+          title: 'عرض سعر جاهز للاعتماد (' + q.id + ')',
+          subtitle: (q.supplierSnapshot?.companyName || '') + ' • ' + fmtMoney(q.totalWithVat),
+          isSupplyQuote: true,
+          quoteId: q.id
+        });
+      } else if (q.status === 'approved_for_execution' && (role === 'engineer' || role === 'technician' || isAdminRole())) {
+        out.push({
+          id: 'SQ-EXEC-' + q.id,
+          hotelId: q.hotelId || hKey,
+          assetId: '',
+          title: 'تمت الموافقة - جاري الشحن والتوصيل (' + q.id + ')',
+          subtitle: (q.supplierSnapshot?.companyName || ''),
+          isSupplyQuote: true,
+          quoteId: q.id
+        });
+      }
+    });
+    return out;
+  }
+
+  const origUpdateBell = window.updateNotificationBell;
+  if (typeof origUpdateBell === 'function') {
+    window.updateNotificationBell = function () {
+      origUpdateBell.apply(this, arguments);
+      try {
+        const extra = getSupplyBellItems();
+        if (!extra.length) return;
+        const badge = document.getElementById('bell-count-badge');
+        const btn = document.getElementById('bell-trigger-btn');
+        const listEl = document.getElementById('bell-items-list');
+        const currentCount = badge && !badge.classList.contains('hidden') ? (Number(badge.textContent) || 0) : 0;
+        const total = currentCount + extra.length;
+        if (badge) {
+          badge.textContent = String(total);
+          badge.classList.remove('hidden');
+        }
+        if (btn) btn.classList.add('bell-ringing');
+        if (listEl) {
+          const html = extra.map(it => `
+            <div onclick="window.AlwateenSupply && window.AlwateenSupply.openQuotesTrackerModal()" style="padding:10px;border-radius:10px;background:#1e293b;border:1px solid #3b82f6;margin-bottom:7px;cursor:pointer;">
+              <div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:0.84rem;color:#93c5fd;">
+                <span>${escapeH(it.title)}</span>
+                <span>15% VAT</span>
+              </div>
+              <div style="font-size:0.78rem;color:#cbd5e1;margin-top:3px;">${escapeH(it.subtitle)}</div>
+            </div>
+          `).join('');
+          if (listEl.innerHTML.includes('bellEmpty') || listEl.textContent.includes('لا توجد')) {
+            listEl.innerHTML = html;
+          } else {
+            listEl.innerHTML = html + listEl.innerHTML;
+          }
+        }
+      } catch (_) {}
+    };
+  }
 })();
