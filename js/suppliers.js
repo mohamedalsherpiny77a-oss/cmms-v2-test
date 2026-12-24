@@ -392,14 +392,16 @@
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.remove('hidden');
-    el.style.display = 'flex';
+    el.classList.add('open');
+    el.style.removeProperty('display');
   }
 
   function closeModalEl(id) {
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.add('hidden');
-    el.style.display = 'none';
+    el.classList.remove('open');
+    el.style.setProperty('display', 'none', 'important');
   }
 
   function addToSupplierCart(supplierId, itemId, qty) {
@@ -649,7 +651,7 @@
         requestedByRole: getRoleSafe(),
         hotelId: hKey,
         hotelProfile: { hotelName, taxNumber, nationalAddress },
-        supplierId: g.supplier.id,
+        supplierId: String(g.supplier.id || '').trim().toUpperCase(),
         supplierSnapshot: {
           companyName: g.supplier.companyName,
           taxNumber: g.supplier.taxNumber || '',
@@ -673,6 +675,9 @@
     refreshAllSupplyViews();
     closeModalEl('modal-quote-cart');
     if (typeof showToast === 'function') showToast('تم إرسال الطلب للمورد (' + createdIds.join(', ') + ')');
+    if (typeof openQuotesTrackerModal === 'function') {
+      setTimeout(() => { try { openQuotesTrackerModal(); } catch (_) {} }, 250);
+    }
   }
 
   // دورة الاعتماد الثلاثية: 1) المورد يوافق/يعدّل -> 2) الفندق يعتمد -> 3) يعود للمورد للتنفيذ
@@ -1518,4 +1523,20 @@
       setupAutoRenderWatchers();
     }, 350);
   });
+})();
+
+
+(function () {
+  const origCloseModal = window.closeModal;
+  window.closeModal = function (id) {
+    if (id === 'modal-supplier-market' || id === 'modal-quote-cart' || id === 'modal-custom-part' || id === 'modal-quotes-tracker') {
+      if (window.AlwateenSupply && typeof window.AlwateenSupply.closeModalEl === 'function') {
+        window.AlwateenSupply.closeModalEl(id);
+        return;
+      }
+    }
+    if (typeof origCloseModal === 'function') return origCloseModal.apply(this, arguments);
+    const el = document.getElementById(id);
+    if (el) { el.classList.add('hidden'); el.classList.remove('open'); }
+  };
 })();
