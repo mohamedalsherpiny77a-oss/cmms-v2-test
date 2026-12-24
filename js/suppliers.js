@@ -197,7 +197,14 @@
   }
 
   function persistSupplyState(quoteDoc, customDoc) {
-    if (typeof saveState === 'function') saveState();
+    if (typeof saveState === 'function') {
+      saveState();
+    } else if (typeof state !== 'undefined') {
+      try { localStorage.setItem('MULTI_HOTEL_CMMS_V7_STATE', JSON.stringify(state)); } catch (_) {}
+    }
+    try {
+      if (typeof pushStateToFirestore === 'function') pushStateToFirestore();
+    } catch (_) {}
     try {
       const fsDb = (typeof firestoreDb !== 'undefined' && firestoreDb) ? firestoreDb : ((typeof db !== 'undefined' && db) ? db : null);
       if (fsDb && typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
@@ -616,8 +623,8 @@
 
     const grouped = {};
     (state.supplierCart || []).forEach(row => {
-      const sup = (state.suppliers || []).find(s => s.id === row.supplierId);
-      const itm = sup ? (sup.items || []).find(i => i.id === row.itemId) : null;
+      const sup = (state.suppliers || []).find(s => s.id === row.supplierId) || (state.suppliers || [])[0];
+      const itm = sup ? ((sup.items || []).find(i => i.id === row.itemId) || (sup.items || [])[0]) : null;
       if (!sup || !itm) return;
       if (!grouped[sup.id]) grouped[sup.id] = { supplier: sup, lines: [] };
       grouped[sup.id].lines.push({
