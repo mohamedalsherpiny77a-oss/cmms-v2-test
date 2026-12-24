@@ -1183,7 +1183,30 @@
 
   function logoutSupplier() {
     setActiveSupplierSession(null);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('supplierPortal')) {
+        url.searchParams.delete('supplierPortal');
+        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+      }
+    } catch (_) {}
+    const panel = document.getElementById('supplier-portal-view');
+    if (panel) panel.classList.add('hidden');
+    document.querySelectorAll('section[id^="view-"]').forEach(el => {
+      if (el && el.dataset && el.dataset.supHidden === '1') {
+        el.classList.remove('hidden');
+        delete el.dataset.supHidden;
+      }
+    });
+    if (typeof currentRole !== 'undefined' && currentRole && currentRole !== 'welcome') {
+      const roleView = document.getElementById('view-' + currentRole);
+      if (roleView) roleView.classList.remove('hidden');
+    } else {
+      const welcome = document.getElementById('view-welcome');
+      if (welcome) welcome.classList.remove('hidden');
+    }
     refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم الخروج من بوابة المورد');
   }
 
   function renderSupplierPortal() {
@@ -1215,7 +1238,7 @@
             <h2 style="margin:0;font-weight:900;">بوابة المورد: ${escapeH(sup.companyName)}</h2>
             <div style="font-size:0.82rem;color:var(--text-muted);">الرقم الضريبي: ${escapeH(sup.taxNumber || '—')} • الآيبان: <span dir="ltr">${escapeH(sup.iban || '—')}</span></div>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.logout()">إغلاق بوابة المورد</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.logout()">↩ خروج والعودة للنظام</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
           <input id="portal-itm-code" type="text" placeholder="كود القطعة" style="max-width:130px;">
@@ -1264,6 +1287,7 @@
               ${q.status === 'executed' ? `
                 <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.supplierCloseQuote('${escapeJs(q.id)}')">🔒 إغلاق الطلب</button>
               ` : ''}
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة</button>
             </div>
           </div>
         `).join('') || '<div style="color:var(--text-muted);">لا توجد طلبات واردة حالياً.</div>'}
@@ -1285,6 +1309,7 @@
               ${r.status === 'pending_supplier' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierQuoteCustomPart('${escapeJs(r.id)}')">✔ إرسال السعر للفندق</button>` : ''}
               ${r.status === 'approved_for_execution' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierExecuteCustomPart('${escapeJs(r.id)}')">🚀 تأكيد التوريد</button>` : ''}
               ${r.status === 'executed' ? `<button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.supplierCloseCustomPart('${escapeJs(r.id)}')">🔒 إغلاق الطلب</button>` : ''}
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printCustomPartRequest('${escapeJs(r.id)}')">🖨️ طباعة</button>
             </div>
           </div>
         `).join('') || '<div style="color:var(--text-muted);">لا توجد طلبات قطع غير مدرجة.</div>'}
@@ -1329,8 +1354,14 @@
     const sup = (state.suppliers || []).find(s => s.id === supId);
     if (!sup) return;
     setActiveSupplierSession({ supplierId: sup.id, loggedAt: Date.now(), viaQuery: true });
-    document.querySelectorAll('section[id^="view-"], #alwateen-hotel-supply-panel, #alwateen-supplier-fab').forEach(el => {
-      if (el && el.id !== 'supplier-portal-view') el.classList.add('hidden');
+    document.querySelectorAll('section[id^="view-"], header, nav, footer, .app-footer, #alwateen-hotel-supply-panel, #alwateen-supplier-fab, #supplier-cart-fab').forEach(el => {
+      if (el && el.id !== 'supplier-portal-view') {
+        el.dataset.supHidden = '1';
+        el.classList.add('hidden');
+        if (el.tagName === 'HEADER' || el.tagName === 'NAV' || el.tagName === 'FOOTER' || el.classList.contains('app-footer')) {
+          el.style.display = 'none';
+        }
+      }
     });
     const fab = document.getElementById('alwateen-supplier-fab');
     if (fab) fab.style.display = 'none';
