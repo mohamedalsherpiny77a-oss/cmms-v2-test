@@ -570,3 +570,80 @@
   padding: 8px;
   text-align: right;
 }
+
+
+/* v10 Fix: Market Modal, Quote Cart, RTL & Buttons */
+#modal-supplier-market.modal,
+#modal-quote-cart.modal,
+#modal-custom-part.modal {
+  position: fixed !important;
+  inset: 0 !important;
+  background: rgba(2, 6, 23, 0.85) !important;
+  backdrop-filter: blur(6px);
+  z-index: 10000 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  direction: rtl !important;
+}
+#modal-supplier-market.modal.hidden,
+#modal-quote-cart.modal.hidden,
+#modal-custom-part.modal.hidden {
+  display: none !important;
+}
+#modal-supplier-market.modal:not(.hidden),
+#modal-quote-cart.modal:not(.hidden),
+#modal-custom-part.modal:not(.hidden) {
+  display: flex !important;
+}
+#modal-supplier-market .modal-content,
+#modal-quote-cart .modal-content,
+#modal-custom-part .modal-content,
+#modal-supplier-market .card,
+#modal-quote-cart .card,
+#modal-custom-part .card {
+  width: min(980px, 100%) !important;
+  max-height: 90vh !important;
+  overflow-y: auto !important;
+  background: #111827 !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.25) !important;
+  border-radius: 16px !important;
+  padding: 20px !important;
+  direction: rtl !important;
+  text-align: right !important;
+}
+#market-items-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+  gap: 12px !important;
+}
+.quote-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  direction: rtl !important;
+  text-align: right !important;
+}
+.quote-table th,
+.quote-table td {
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  padding: 8px 10px !important;
+  vertical-align: middle !important;
+  white-space: nowrap;
+}
+.quote-table td:first-child {
+  white-space: normal;
+}
+#alwateen-supplier-fab {
+  position: fixed !important;
+  bottom: 18px !important;
+  left: 18px !important;
+  z-index: 9998 !important;
+  display: flex !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+  direction: rtl !important;
+}
+#alwateen-supplier-fab .btn {
+  white-space: nowrap !important;
+}
