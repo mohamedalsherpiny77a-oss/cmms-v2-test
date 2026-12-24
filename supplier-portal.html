@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بوابة المورد — شركة الوتين للصيانة</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+  <style>
+    body { background: #0b1120; color: #f8fafc; font-family: Tahoma, Arial, sans-serif; margin: 0; padding: 20px; }
+    .portal-wrap { max-width: 1120px; margin: 0 auto; }
+    .portal-card { background: #111827; border: 1px solid rgba(148,163,184,0.22); border-radius: 16px; padding: 18px; margin-bottom: 16px; }
+    .row-flex { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .form-grid { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    table.q-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    table.q-table th, table.q-table td { border: 1px solid rgba(148,163,184,0.2); padding: 8px 10px; text-align: right; }
+    .btn { padding: 7px 12px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.3); cursor: pointer; font-weight: 700; }
+    .btn-primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .btn-danger { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .btn-outline { background: transparent; color: #e2e8f0; }
+    .muted { color: #94a3b8; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="portal-wrap" id="portal-app">جاري تحميل بوابة المورد...</div>
+  <script>
+    (function () {
+      const STORAGE_KEY = 'MULTI_HOTEL_CMMS_V7_STATE';
+      const VAT_RATE = 0.15;
+      const params = new URLSearchParams(window.location.search || '');
+      const supId = params.get('id') || params.get('supplierPortal') || '';
+
+      function esc(v) {
+        return String(v ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      }
+      function fmt(n) {
+        return (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.س';
+      }
+      function stLabel(s) {
+        return ({
+          pending_supplier: 'بانتظار مراجعة المورد',
+          pending_hotel_approval: 'بانتظار اعتماد الفندق',
+          approved_for_execution: 'معتمد - قيد التوريد',
+          executed: 'تم التوريد',
+          closed: 'مغلق بعد التوريد',
+          rejected: 'مرفوض'
+        })[s] || s || 'قيد المتابعة';
+      }
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (_) { return null; }
+      }
+      function saveState(st) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (_) {}
+      }
+
+      const st = loadState();
+      const wrap = document.getElementById('portal-app');
+      if (!st || !Array.isArray(st.suppliers)) {
+        wrap.innerHTML = '<div class="portal-card"><h3>لا توجد بيانات موردين محفوظة على هذا المتصفح</h3><p class="muted">افتح بوابة المورد من رابط صحيح بعد تهيئة النظام.</p></div>';
+        return;
+      }
+      const sup = st.suppliers.find(s => s.id === supId);
+      if (!sup) {
+        wrap.innerHTML = '<div class="portal-card"><h3>رابط المورد غير صالح</h3><p class="muted">تأكد من معرّف المورد في الرابط.</p></div>';
+        return;
+      }
+      st.supplierQuotes = Array.isArray(st.supplierQuotes) ? st.supplierQuotes : [];
+      st.customPartRequests = Array.isArray(st.customPartRequests) ? st.customPartRequests : [];
+      sup.items = Array.isArray(sup.items) ? sup.items : [];
+
+      window.portalActions = {
+        addItem() {
+          const code = document.getElementById('p-code').value.trim();
+          const name = document.getElementById('p-name').value.trim();
+          const price = Math.max(0, Number(document.getElementById('p-price').value || 0));
+          const stock = Math.max(0, Number(document.getElementById('p-stock').value || 0));
+          if (!name) return;
+          sup.items.push({ id: 'ITM-' + Date.now().toString(36).toUpperCase(), code, name, price, stock, active: true });
+          saveState(st); render();
+        },
+        delItem(itemId) {
+          sup.items = sup.items.filter(i => i.id !== itemId);
+          saveState(st); render();
+        },
+        approveQuote(qId) {
+          const q = st.supplierQuotes.find(x => x.id === qId);
+          if (!q) return;
+          let sub = 0;
+          document.querySelectorAll('[data-qp="' + qId + '"]').forEach(inp => {
+            const idx = Number(inp.getAttribute('data-idx'));
+            const pr = Math.max(0, Number(inp.value || 0));
+            if (q.items[idx]) { q.items[idx].price = pr; sub += pr * (Number(q.items[idx].qty) || 1); }
+          });
+          q.subtotal = Number(sub.toFixed(2));
+          q.vatAmount = Number((sub * VAT_RATE).toFixed(2));
+          q.totalWithVat = Number((sub + q.vatAmount).toFixed(2));
+          q.status = 'pending_hotel_approval';
+          saveState(st); render();
+        },
+        markExecuted(qId) {
+          const q = st.supplierQuotes.find(x => x.id === qId);
+          if (!q) return;
+          q.status = 'executed';
+          saveState(st); render();
+        },
+        closeQuote(qId) {
+          const q = st.supplierQuotes.find(x => x.id === qId);
+          if (!q) return;
+          q.status = 'closed';
+          saveState(st); render();
+        },
+        quoteCustom(rId) {
+          const r = st.customPartRequests.find(x => x.id === rId);
+          if (!r) return;
+          const pr = Math.max(0, Number(document.getElementById('cp-pr-' + rId).value || 0));
+          r.quotedPrice = pr;
+          r.quotedTotalWithVat = Number((pr * (Number(r.qty) || 1) * (1 + VAT_RATE)).toFixed(2));
+          r.status = 'pending_hotel_approval';
+          saveState(st); render();
+        },
+        execCustom(rId) {
+          const r = st.customPartRequests.find(x => x.id === rId);
+          if (!r) return;
+          r.status = 'executed';
+          saveState(st); render();
+        },
+        closeCustom(rId) {
+          const r = st.customPartRequests.find(x => x.id === rId);
+          if (!r) return;
+          r.status = 'closed';
+          saveState(st); render();
+        },
+        printDoc(html) {
+          const w = window.open('', '_blank', 'width=820,height=700');
+          if (!w) return;
+          w.document.write('<html dir="rtl" lang="ar"><head><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:8px;text-align:right}</style></head><body>' + html + '<script>window.print();</script></body></html>');
+          w.document.close();
+        },
+        printQuote(qId) {
+          const q = st.supplierQuotes.find(x => x.id === qId);
+          if (!q) return;
+          const rows = (q.items || []).map(i => `<tr><td>${esc(i.code||'')}</td><td>${esc(i.name)}</td><td>${i.qty||1}</td><td>${fmt(i.price)}</td></tr>`).join('');
+          this.printDoc(`<h2>طلب عرض سعر ${esc(q.id)}</h2><p>الفندق: ${esc(q.hotelProfile?.hotelName||'')} | الضريبي: ${esc(q.hotelProfile?.taxNumber||'')}</p><table><thead><tr><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر</th></tr></thead><tbody>${rows}</tbody></table><h3>الإجمالي (15% VAT): ${fmt(q.totalWithVat)}</h3>`);
+        },
+        printCustom(rId) {
+          const r = st.customPartRequests.find(x => x.id === rId);
+          if (!r) return;
+          this.printDoc(`<h2>طلب قطعة غير مدرجة ${esc(r.id)}</h2><p>الفندق: ${esc(r.hotelName||'')} | القطعة: ${esc(r.partName)} (${esc(r.partNumber)}) × ${r.qty||1}</p><p>الحالة: ${esc(stLabel(r.status))}</p>`);
+        }
+      };
+
+      function render() {
+        const quotes = st.supplierQuotes.filter(q => q.supplierId === sup.id);
+        const customs = st.customPartRequests.filter(r => r.supplierId === sup.id);
+        wrap.innerHTML = `
+          <div class="portal-card">
+            <div class="row-flex">
+              <div>
+                <h2 style="margin:0;">بوابة المورد: ${esc(sup.companyName)}</h2>
+                <div class="muted">الرقم الضريبي: ${esc(sup.taxNumber || '—')} • الآيبان: <span dir="ltr">${esc(sup.iban || '—')}</span></div>
+              </div>
+            </div>
+            <div class="form-grid">
+              <input id="p-code" placeholder="كود القطعة" />
+              <input id="p-name" placeholder="اسم القطعة" />
+              <input id="p-price" type="number" step="0.01" placeholder="السعر" />
+              <input id="p-stock" type="number" placeholder="المتاح" />
+              <button class="btn btn-primary" onclick="portalActions.addItem()">➕ إضافة منتج</button>
+            </div>
+            <table class="q-table">
+              <thead><tr><th>الكود</th><th>المنتج</th><th>السعر</th><th>المتاح</th><th>حذف</th></tr></thead>
+              <tbody>${sup.items.map(i => `<tr><td>${esc(i.code||'')}</td><td>${esc(i.name)}</td><td>${fmt(i.price)}</td><td>${i.stock||0}</td><td><button class="btn btn-danger" onclick="portalActions.delItem('${esc(i.id)}')">حذف</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">لا توجد منتجات</td></tr>'}</tbody>
+            </table>
+          </div>
+
+          <div class="portal-card">
+            <h3>طلبات عروض الأسعار الواردة (${quotes.length})</h3>
+            ${quotes.map(q => `
+              <div class="portal-card" style="background:#0f172a;">
+                <div class="row-flex"><strong>${esc(q.id)} — ${esc(q.hotelProfile?.hotelName || '')}</strong><span>${esc(stLabel(q.status))}</span></div>
+                <table class="q-table">
+                  <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th></tr></thead>
+                  <tbody>${(q.items||[]).map((it, idx) => `<tr><td>${esc(it.name)}</td><td>${it.qty||1}</td><td><input type="number" step="0.01" data-qp="${esc(q.id)}" data-idx="${idx}" value="${it.price||0}" /></td></tr>`).join('')}</tbody>
+                </table>
+                <div class="form-grid">
+                  ${q.status === 'pending_supplier' ? `<button class="btn btn-primary" onclick="portalActions.approveQuote('${esc(q.id)}')">✔ موافقة وإرسال للفندق</button>` : ''}
+                  ${q.status === 'approved_for_execution' ? `<button class="btn btn-primary" onclick="portalActions.markExecuted('${esc(q.id)}')">🚀 تأكيد التوريد</button>` : ''}
+                  ${q.status === 'executed' ? `<button class="btn btn-outline" onclick="portalActions.closeQuote('${esc(q.id)}')">🔒 إغلاق الطلب</button>` : ''}
+                  <button class="btn btn-outline" onclick="portalActions.printQuote('${esc(q.id)}')">🖨️ طباعة</button>
+                </div>
+              </div>
+            `).join('') || '<div class="muted">لا توجد طلبات واردة</div>'}
+          </div>
+
+          <div class="portal-card">
+            <h3>طلبات القطع غير المدرجة (${customs.length})</h3>
+            ${customs.map(r => `
+              <div class="portal-card" style="background:#0f172a;">
+                <div class="row-flex"><strong>${esc(r.id)} — ${esc(r.partName)} (${esc(r.partNumber)}) × ${r.qty||1}</strong><span>${esc(stLabel(r.status))}</span></div>
+                <div class="form-grid">
+                  <input id="cp-pr-${esc(r.id)}" type="number" step="0.01" value="${r.quotedPrice||0}" placeholder="سعر الوحدة" />
+                  ${r.status === 'pending_supplier' ? `<button class="btn btn-primary" onclick="portalActions.quoteCustom('${esc(r.id)}')">✔ إرسال التسعير</button>` : ''}
+                  ${r.status === 'approved_for_execution' ? `<button class="btn btn-primary" onclick="portalActions.execCustom('${esc(r.id)}')">🚀 تأكيد التوريد</button>` : ''}
+                  ${r.status === 'executed' ? `<button class="btn btn-outline" onclick="portalActions.closeCustom('${esc(r.id)}')">🔒 إغلاق الطلب</button>` : ''}
+                  <button class="btn btn-outline" onclick="portalActions.printCustom('${esc(r.id)}')">🖨️ طباعة</button>
+                </div>
+              </div>
+            `).join('') || '<div class="muted">لا توجد طلبات قطع غير مدرجة</div>'}
+          </div>
+        `;
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>
