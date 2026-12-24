@@ -929,8 +929,8 @@
     if (!isHotelOrEngineerRole()) { const p = document.getElementById('alwateen-hotel-supply-panel'); if (p) p.remove(); return; }
 
     const hKey = getHotelKey();
-    const myQuotes = (state.supplierQuotes || []).filter(q => isAdminRole() || !q.hotelId || q.hotelId === hKey);
-    const myCustom = (state.customPartRequests || []).filter(r => isAdminRole() || !r.hotelId || r.hotelId === hKey);
+    const myQuotes = (state.supplierQuotes || []).filter(q => isAdminRole() || !q.hotelId || String(q.hotelId).trim().toLowerCase() === String(hKey).trim().toLowerCase());
+    const myCustom = (state.customPartRequests || []).filter(r => isAdminRole() || !r.hotelId || String(r.hotelId).trim().toLowerCase() === String(hKey).trim().toLowerCase());
     const cartCount = (state.supplierCart || []).reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
 
     const adminView = document.getElementById('view-admin');
@@ -1550,35 +1550,60 @@
 })();
 
 
+
 (function () {
+  function escLocal(v) {
+    return String(v ?? '').replace(/[&<>"']/g, function (m) {
+      return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[m];
+    });
+  }
+  function fmtLocal(n) {
+    return (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.س';
+  }
+  function getRoleLocal() {
+    if (typeof currentRole !== 'undefined' && currentRole) return String(currentRole).toLowerCase();
+    if (typeof window !== 'undefined' && window.currentRole) return String(window.currentRole).toLowerCase();
+    return '';
+  }
+  function getHotelLocal() {
+    if (typeof currentHotelId !== 'undefined' && currentHotelId) return String(currentHotelId);
+    if (typeof state !== 'undefined' && Array.isArray(state.hotels) && state.hotels[0]) return String(state.hotels[0].id);
+    return '';
+  }
+  function isAdminLocal() {
+    return getRoleLocal() === 'admin';
+  }
   function getSupplyBellItems() {
-    if (typeof state === 'undefined') return [];
-    ensureSupplyState(state);
+    if (typeof state === 'undefined' || !state) return [];
+    const quotes = Array.isArray(state.supplierQuotes) ? state.supplierQuotes : [];
+    const customs = Array.isArray(state.customPartRequests) ? state.customPartRequests : [];
     const out = [];
-    const role = getRoleSafe();
-    const hKey = getHotelKey();
-    (state.supplierQuotes || []).forEach(q => {
-      const sameHotel = isAdminRole() || !q.hotelId || q.hotelId === hKey;
+    const role = getRoleLocal();
+    const hKey = getHotelLocal().trim().toLowerCase();
+    quotes.forEach(function (q) {
+      const qHotel = String(q.hotelId || '').trim().toLowerCase();
+      const sameHotel = isAdminLocal() || !qHotel || !hKey || qHotel === hKey;
       if (!sameHotel) return;
       if (q.status === 'pending_hotel_approval' || q.status === 'quoted') {
         out.push({
-          id: 'SQ-' + q.id,
-          hotelId: q.hotelId || hKey,
-          assetId: '',
           title: 'عرض سعر جاهز للاعتماد (' + q.id + ')',
-          subtitle: (q.supplierSnapshot?.companyName || '') + ' • ' + fmtMoney(q.totalWithVat),
-          isSupplyQuote: true,
-          quoteId: q.id
+          subtitle: (q.supplierSnapshot && q.supplierSnapshot.companyName ? q.supplierSnapshot.companyName : '') + ' • ' + fmtLocal(q.totalWithVat)
         });
-      } else if (q.status === 'approved_for_execution' && (role === 'engineer' || role === 'technician' || isAdminRole())) {
+      } else if (q.status === 'approved_for_execution' && (role === 'engineer' || role === 'responsible' || role === 'technician' || isAdminLocal())) {
         out.push({
-          id: 'SQ-EXEC-' + q.id,
-          hotelId: q.hotelId || hKey,
-          assetId: '',
           title: 'تمت الموافقة - جاري الشحن والتوصيل (' + q.id + ')',
-          subtitle: (q.supplierSnapshot?.companyName || ''),
-          isSupplyQuote: true,
-          quoteId: q.id
+          subtitle: (q.supplierSnapshot && q.supplierSnapshot.companyName ? q.supplierSnapshot.companyName : '')
+        });
+      }
+    });
+    customs.forEach(function (r) {
+      const rHotel = String(r.hotelId || '').trim().toLowerCase();
+      const sameHotel = isAdminLocal() || !rHotel || !hKey || rHotel === hKey;
+      if (!sameHotel) return;
+      if (r.status === 'pending_hotel_approval') {
+        out.push({
+          title: 'طلب قطعة غير مدرجة جاهز للاعتماد (' + r.id + ')',
+          subtitle: (r.partName || '') + ' • ' + fmtLocal(r.quotedTotalWithVat)
         });
       }
     });
@@ -1603,22 +1628,23 @@
         }
         if (btn) btn.classList.add('bell-ringing');
         if (listEl) {
-          const html = extra.map(it => `
-            <div onclick="window.AlwateenSupply && window.AlwateenSupply.openQuotesTrackerModal()" style="padding:10px;border-radius:10px;background:#1e293b;border:1px solid #3b82f6;margin-bottom:7px;cursor:pointer;">
-              <div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:0.84rem;color:#93c5fd;">
-                <span>${escapeH(it.title)}</span>
-                <span>15% VAT</span>
-              </div>
-              <div style="font-size:0.78rem;color:#cbd5e1;margin-top:3px;">${escapeH(it.subtitle)}</div>
-            </div>
-          `).join('');
+          const html = extra.map(function (it) {
+            return '<div onclick="window.AlwateenSupply && window.AlwateenSupply.openQuotesTrackerModal()" style="padding:10px;border-radius:10px;background:#1e293b;border:1px solid #3b82f6;margin-bottom:7px;cursor:pointer;">' +
+              '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:0.84rem;color:#93c5fd;">' +
+                '<span>' + escLocal(it.title) + '</span><span>15% VAT</span>' +
+              '</div>' +
+              '<div style="font-size:0.78rem;color:#cbd5e1;margin-top:3px;">' + escLocal(it.subtitle) + '</div>' +
+            '</div>';
+          }).join('');
           if (listEl.innerHTML.includes('bellEmpty') || listEl.textContent.includes('لا توجد')) {
             listEl.innerHTML = html;
           } else {
             listEl.innerHTML = html + listEl.innerHTML;
           }
         }
-      } catch (_) {}
+      } catch (err) {
+        console.warn('Supply bell hook error:', err);
+      }
     };
   }
 })();
