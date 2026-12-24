@@ -575,7 +575,8 @@
 /* v14 Clean: Modals, RTL, Tables & Admin Tabs */
 #modal-supplier-market.modal,
 #modal-quote-cart.modal,
-#modal-custom-part.modal {
+#modal-custom-part.modal,
+#modal-quotes-tracker.modal {
   position: fixed !important;
   inset: 0 !important;
   background: rgba(2, 6, 23, 0.85) !important;
@@ -588,12 +589,14 @@
 }
 #modal-supplier-market.modal.hidden,
 #modal-quote-cart.modal.hidden,
-#modal-custom-part.modal.hidden {
+#modal-custom-part.modal.hidden,
+#modal-quotes-tracker.modal.hidden {
   display: none !important;
 }
 #modal-supplier-market.modal:not(.hidden),
 #modal-quote-cart.modal:not(.hidden),
-#modal-custom-part.modal:not(.hidden) {
+#modal-custom-part.modal:not(.hidden),
+#modal-quotes-tracker.modal:not(.hidden) {
   display: flex !important;
 }
 #modal-supplier-market .modal-content,
@@ -601,7 +604,8 @@
 #modal-custom-part .modal-content,
 #modal-supplier-market .card,
 #modal-quote-cart .card,
-#modal-custom-part .card {
+#modal-custom-part .card,
+#modal-quotes-tracker .card {
   width: min(980px, 100%) !important;
   max-height: 90vh !important;
   overflow-y: auto !important;
