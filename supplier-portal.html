@@ -233,8 +233,8 @@
       };
 
       function render() {
-        const quotes = st.supplierQuotes.filter(q => q.supplierId === sup.id);
-        const customs = st.customPartRequests.filter(r => r.supplierId === sup.id);
+        const quotes = st.supplierQuotes.filter(q => String(q.supplierId || '').toLowerCase() === String(sup.id || '').toLowerCase());
+        const customs = st.customPartRequests.filter(r => String(r.supplierId || '').toLowerCase() === String(sup.id || '').toLowerCase());
         wrap.innerHTML =
           '<div class="portal-card">' +
             '<div class="row-flex">' +
@@ -291,6 +291,22 @@
           '</div>';
       }
       render();
+      window.addEventListener('storage', function (e) {
+        if (!e || e.key === STORAGE_KEY) {
+          location.reload();
+        }
+      });
+      window.addEventListener('focus', function () {
+        const fresh = loadState();
+        if (!fresh) return;
+        const freshQuotes = (fresh.supplierQuotes || []).filter(q => String(q.supplierId || '').toLowerCase() === String(sup.id || '').toLowerCase());
+        const freshCustoms = (fresh.customPartRequests || []).filter(r => String(r.supplierId || '').toLowerCase() === String(sup.id || '').toLowerCase());
+        const curQuotes = st.supplierQuotes.filter(q => String(q.supplierId || '').toLowerCase() === String(sup.id || '').toLowerCase());
+        const curCustoms = st.customPartRequests.filter(r => String(r.supplierId || '').toLowerCase() === String(sup.id || '').toLowerCase());
+        if (freshQuotes.length !== curQuotes.length || freshCustoms.length !== curCustoms.length) {
+          location.reload();
+        }
+      });
     })();
   </script>
 </body>
