@@ -846,20 +846,30 @@
   function renderHotelEngineerSupplyPanel() {
     if (typeof state === 'undefined') return;
     ensureSupplyState(state);
-    if (!isHotelOrEngineerRole() && !isAdminRole()) return;
+    if (!isHotelOrEngineerRole()) { const p = document.getElementById('alwateen-hotel-supply-panel'); if (p) p.remove(); return; }
 
     const hKey = getHotelKey();
     const myQuotes = (state.supplierQuotes || []).filter(q => isAdminRole() || !q.hotelId || q.hotelId === hKey);
     const myCustom = (state.customPartRequests || []).filter(r => isAdminRole() || !r.hotelId || r.hotelId === hKey);
     const cartCount = (state.supplierCart || []).reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
 
+    const adminView = document.getElementById('view-admin');
+    const isAdminVisible = adminView && !adminView.classList.contains('hidden');
+    if (isAdminVisible && isAdminRole()) {
+      const existingPanel = document.getElementById('alwateen-hotel-supply-panel');
+      if (existingPanel) existingPanel.remove();
+      return;
+    }
+
     const host =
       document.getElementById('hotel-workspace') ||
       document.getElementById('engineer-workspace') ||
       document.getElementById('hotel-view') ||
       document.getElementById('engineer-view') ||
-      document.getElementById('main-content') ||
-      document.body;
+      document.getElementById('view-hotel') ||
+      document.getElementById('view-engineer') ||
+      document.getElementById('view-responsible') ||
+      document.getElementById('view-technician');
 
     if (!host) return;
 
