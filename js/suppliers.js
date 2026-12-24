@@ -144,12 +144,13 @@
   function persistSupplyState(quoteDoc, customDoc) {
     if (typeof saveState === 'function') saveState();
     try {
-      if (typeof db !== 'undefined' && db && typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+      const fsDb = (typeof firestoreDb !== 'undefined' && firestoreDb) ? firestoreDb : ((typeof db !== 'undefined' && db) ? db : null);
+      if (fsDb && typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
         if (quoteDoc && quoteDoc.id) {
-          db.collection('supplier_quotes').doc(String(quoteDoc.id)).set(quoteDoc, { merge: true }).catch(() => {});
+          fsDb.collection('supplier_quotes').doc(String(quoteDoc.id)).set(quoteDoc, { merge: true }).catch(() => {});
         }
         if (customDoc && customDoc.id) {
-          db.collection('custom_part_requests').doc(String(customDoc.id)).set(customDoc, { merge: true }).catch(() => {});
+          fsDb.collection('custom_part_requests').doc(String(customDoc.id)).set(customDoc, { merge: true }).catch(() => {});
         }
       }
     } catch (_) {}

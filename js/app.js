@@ -3491,10 +3491,11 @@ function togglePasswordVisibility(inputId, btnEl) {
   }
 
   function switchAdminTab(tab) {
-    ['hotels', 'branding', 'security', 'cloud'].forEach(tKey => {
+    ['hotels', 'suppliers', 'branding', 'security', 'cloud'].forEach(tKey => {
       document.getElementById(`atab-${tKey}`).classList.toggle('hidden', tKey !== tab);
-      document.getElementById(`atab-btn-${tKey}`).classList.toggle('active', tKey === tab);
+      const btn = document.getElementById(`atab-btn-${tKey}`); if (btn) btn.classList.toggle('active', tKey === tab);
     });
+    if (tab === 'suppliers' && window.AlwateenSupply && typeof window.AlwateenSupply.renderAdminSuppliersTab === 'function') { window.AlwateenSupply.renderAdminSuppliersTab(); }
   }
 
   function renderAdminHotelsAndAssets() {
@@ -4516,3 +4517,12 @@ function togglePasswordVisibility(inputId, btnEl) {
   }
 
   window.addEventListener('DOMContentLoaded', handleInitialRouting);
+
+if (typeof window !== 'undefined') {
+  try {
+    if (typeof state !== 'undefined') window.state = state;
+    if (typeof currentRole !== 'undefined') window.currentRole = currentRole;
+    if (typeof currentHotelId !== 'undefined') window.currentHotelId = currentHotelId;
+    if (typeof firestoreDb !== 'undefined') window.firestoreDb = firestoreDb;
+  } catch (_) {}
+}
