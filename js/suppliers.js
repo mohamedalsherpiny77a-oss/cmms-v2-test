@@ -242,7 +242,8 @@
     }
     if (isHotelOrEngineerRole() || isAdminRole()) {
       buttons.push(`<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openMarketplace()">🏪 سوق الموردين</button>`);
-      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCart()">🧺 السلة (${cartQty})</button>`);
+      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:#111827;" onclick="window.AlwateenSupply.openCart()">🧺 السلة (${cartQty})</button>`);
+      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:#111827;" onclick="window.AlwateenSupply.jumpToQuotesPanel()">📋 إدارة عروض الأسعار</button>`);
       buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCustomPartModal()">🧩 طلب قطعة غير مدرجة</button>`);
     }
     fab.innerHTML = buttons.join('');
@@ -316,14 +317,14 @@
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.remove('hidden');
-    el.style.display = 'flex';
+    el.style.display = '';
   }
 
   function closeModalEl(id) {
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.add('hidden');
-    el.style.display = 'none';
+    el.style.display = '';
   }
 
   function addToSupplierCart(supplierId, itemId, qty) {
@@ -1294,6 +1295,18 @@
     }, 350);
   }
 
+  
+  function jumpToQuotesPanel() {
+    renderHotelEngineerSupplyPanel();
+    const panel = document.getElementById('alwateen-hotel-supply-panel');
+    if (panel) {
+      panel.classList.remove('hidden');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      openQuoteCartModal();
+    }
+  }
+
   window.AlwateenSupply = {
     ensureState: ensureSupplyState,
     addToCart: addToSupplierCart,
@@ -1318,6 +1331,7 @@
     renderAdminSuppliersTab,
     showAdminSuppliersTab,
     jumpToAdminSuppliers,
+    jumpToQuotesPanel,
     openSupplierPortalById,
     copySupplierPortalLink,
     closeModalEl,
