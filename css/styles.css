@@ -639,3 +639,43 @@
   white-space: nowrap !important;
   flex-shrink: 0 !important;
 }
+
+
+/* v20 Polish: Clean supply panel & quote tracker spacing */
+#alwateen-hotel-supply-panel {
+  padding: 16px 18px !important;
+  margin: 14px 0 20px 0 !important;
+  border-radius: 14px !important;
+  background: #111827 !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+}
+#btn-quotes-header {
+  white-space: nowrap !important;
+  margin-inline-start: 6px;
+}
+
+
+/* v21 Polish: Admin tabs, supply panel positioning, and clean spacing */
+#atab-suppliers {
+  padding: 16px 0 !important;
+}
+#atab-suppliers .card {
+  margin-bottom: 14px !important;
+  border-radius: 14px !important;
+}
+.tabs-bar,
+.admin-tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  align-items: center !important;
+}
+#alwateen-hotel-supply-panel {
+  max-width: 1200px !important;
+  margin: 16px auto !important;
+  padding: 16px 18px !important;
+  border-radius: 14px !important;
+  background: #111827 !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
+}
