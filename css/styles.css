@@ -647,3 +647,24 @@
 #alwateen-supplier-fab .btn {
   white-space: nowrap !important;
 }
+
+
+/* v11 Fix: Admin tabs wrapping & clean spacing */
+#atab-btn-suppliers,
+.admin-tabs .tab-btn,
+[id^="atab-btn-"] {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+.admin-tabs,
+[class*="admin-tab"] {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+}
+#alwateen-hotel-supply-panel {
+  margin-bottom: 20px !important;
+  background: #111827 !important;
+  border: 1px solid rgba(148, 163, 184, 0.25) !important;
+  border-radius: 14px !important;
+}
