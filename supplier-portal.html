@@ -91,10 +91,23 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (_) {}
       }
 
-      const st = loadState();
-      if (!st || !Array.isArray(st.suppliers) || !st.suppliers.length) {
-        wrap.innerHTML = '<div class="portal-card"><h3>لا توجد بيانات موردين محفوظة على هذا المتصفح</h3><p class="muted">افتح النظام الرئيسي أولاً أو أضف الموردين من لوحة الإدارة.</p></div>';
-        return;
+      let st = loadState();
+      if (!st || typeof st !== 'object') {
+        st = { suppliers: [], supplierQuotes: [], customPartRequests: [] };
+      }
+      if (!Array.isArray(st.suppliers)) st.suppliers = [];
+      if (!st.suppliers.length) {
+        st.suppliers = [{
+          id: 'SUP-DEMO',
+          companyName: 'مورد تجريبي — شركة الوتين',
+          username: 'supplier1',
+          passwordPlain: '1234',
+          taxNumber: '300000000000003',
+          iban: 'SA0000000000000000000000',
+          active: true,
+          items: []
+        }];
+        saveState(st);
       }
       st.supplierQuotes = Array.isArray(st.supplierQuotes) ? st.supplierQuotes : [];
       st.customPartRequests = Array.isArray(st.customPartRequests) ? st.customPartRequests : [];
@@ -105,14 +118,14 @@
         if (savedAuth && savedAuth.supplierId) authedSupId = savedAuth.supplierId;
       } catch (_) {}
 
-      const activeSup = st.suppliers.find(s => s.id === authedSupId) || null;
-      const presetSup = st.suppliers.find(s => s.id === requestedId) || null;
+      const activeSup = st.suppliers.find(s => String(s.id || '').toLowerCase() === String(authedSupId || '').toLowerCase()) || null;
+      const presetSup = st.suppliers.find(s => String(s.id || '').toLowerCase() === String(requestedId || '').toLowerCase()) || null;
 
       if (!activeSup) {
         wrap.innerHTML =
           '<div class="portal-card login-box">' +
             '<h2 style="margin-top:0;">دخول بوابة الموردين</h2>' +
-            '<p class="muted">سجّل الدخول باسم المستخدم وكلمة المرور المحددين من الإدارة لفتح صفحتك فقط.</p>' +
+            '<p class="muted">سجّل الدخول باسم المستخدم وكلمة المرور المحددين من الإدارة لفتح صفحتك فقط. (في حال عدم وجود موردين سابقين تم تفعيل حساب تجريبي: <strong>supplier1</strong> / <strong>1234</strong>)</p>' +
             '<div style="display:flex;flex-direction:column;gap:10px;">' +
               '<label>اسم المستخدم</label>' +
               '<input id="sup-login-user" type="text" value="' + esc(presetSup ? (presetSup.username || '') : '') + '" placeholder="مثال: supplier1" />' +
@@ -172,6 +185,7 @@
             if (q.items[idx]) { q.items[idx].price = pr; sub += pr * (Number(q.items[idx].qty) || 1); }
           });
           q.subtotal = Number(sub.toFixed(2));
+          q.vatRate = VAT_RATE;
           q.vatAmount = Number((sub * VAT_RATE).toFixed(2));
           q.totalWithVat = Number((sub + q.vatAmount).toFixed(2));
           q.status = 'pending_hotel_approval';
