@@ -60,7 +60,7 @@
           <button id="bell-trigger-btn" class="bell-btn" onclick="toggleBellDropdown(event)" title="تنبيهات طلبات الصيانة وقطع الغيار">
             🔔
             <span id="bell-count-badge" class="bell-badge hidden">0</span>
-          </button> <button type="button" id="btn-quotes-header" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply && window.AlwateenSupply.openQuotesTrackerModal()">📋 عروض الأسعار</button>
+          </button> <button type="button" id="btn-quotes-header" class="btn btn-outline btn-sm" style="position:relative;" onclick="window.AlwateenSupply && window.AlwateenSupply.openQuotesTrackerModal()">📋 عروض الأسعار <span id="quotes-count-badge" class="bell-badge hidden" style="position:static;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-right:4px;font-size:0.7rem;border-radius:999px;background:#ef4444;color:#fff;">0</span></button>
           <div id="bell-dropdown-menu" class="bell-dropdown hidden">
             <div style="padding: 12px 14px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
               <strong id="bell-header-title" style="font-size: 0.9rem;">🔔 طلبات الصيانة وقطع الغيار</strong>
