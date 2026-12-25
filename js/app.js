@@ -2793,16 +2793,17 @@ function togglePasswordVisibility(inputId, btnEl) {
       <div class="card" style="padding:14px;background:#0f172a;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
         <div>
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-            <span class="badge ${r.status === 'pending' ? 'badge-maintenance' : 'badge-operational'}">
-              ${r.status === 'pending' ? t('reqPending') : t('reqDone')}
+            <span class="badge ${r.status === 'pending' ? 'badge-maintenance' : (r.status === 'accepted' ? 'badge-info' : 'badge-operational')}">
+              ${r.status === 'pending' ? t('reqPending') : (r.status === 'accepted' ? '✅ تم القبول — قيد التنفيذ' : t('reqDone'))}
             </span>
             <strong style="font-size:0.95rem;">${escapeHtml(r.title)}</strong>
           </div>
           <div style="font-size:0.86rem;color:#cbd5e1;">${escapeHtml(r.detail)}</div>
           <div style="font-size:0.76rem;color:var(--text-muted);margin-top:4px;">${t('reqBy')} ${escapeHtml(r.sender)} • ${escapeHtml(r.date)}</div>
         </div>
-        <div style="display:flex;gap:6px;">
-          ${canAccept && r.status === 'pending' ? `<button class="btn btn-emerald btn-sm" onclick="acceptRequest('${escapeHtml(r.id)}')">${t('acceptReqBtn')}</button>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${canAccept && r.status === 'pending' ? `<button class="btn btn-outline btn-sm" style="border-color:#3b82f6;color:#93c5fd;" onclick="acceptRequest('${escapeHtml(r.id)}')">👍 قبول</button>` : ''}
+          ${canAccept && (r.status === 'pending' || r.status === 'accepted') ? `<button class="btn btn-emerald btn-sm" onclick="executeRequest('${escapeHtml(r.id)}')">✔️ تنفيذ</button>` : ''}
           ${isAdmin ? `<button class="btn btn-red btn-sm" onclick="deleteRequest('${escapeHtml(r.id)}')">🗑️</button>` : ''}
         </div>
       </div>
@@ -2813,11 +2814,24 @@ function togglePasswordVisibility(inputId, btnEl) {
     const asset = state.assets.find(a => a.id === currentAssetId);
     const req = asset?.requests.find(r => r.id === reqId);
     if (!req) return;
+    req.status = 'accepted';
+    req.acceptedAt = new Date().toLocaleString('ar-SA');
+    saveState();
+    renderMachineRequests(asset);
+    showToast('تم قبول الطلب — يمكنك الآن الضغط على تنفيذ عند الانتهاء');
+  }
+
+  function executeRequest(reqId) {
+    const asset = state.assets.find(a => a.id === currentAssetId);
+    const req = asset?.requests.find(r => r.id === reqId);
+    if (!req) return;
     req.status = 'completed';
+    req.completedAt = new Date().toLocaleString('ar-SA');
     saveState();
     renderMachineRequests(asset);
     showToast(t('toastReqCompleted'));
   }
+  window.executeRequest = executeRequest;
 
   function deleteRequest(reqId) {
     if (currentRole !== 'admin') return;
