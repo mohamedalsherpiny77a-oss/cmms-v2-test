@@ -216,6 +216,7 @@
         }
       }
     } catch (_) {}
+    try { updateQuotesHeaderBadge(); } catch (_) {}
   }
 
   function compressImageFile(file) {
@@ -655,7 +656,10 @@
         supplierSnapshot: {
           companyName: g.supplier.companyName,
           taxNumber: g.supplier.taxNumber || '',
-          iban: g.supplier.iban || ''
+          iban: g.supplier.iban || '',
+          address: g.supplier.address || '',
+          crNumber: g.supplier.crNumber || '',
+          logo: g.supplier.logo || ''
         },
         items: g.lines,
         subtotal: Number(subtotal.toFixed(2)),
@@ -671,6 +675,7 @@
     });
 
     state.supplierCart = [];
+    try { updateQuotesHeaderBadge(); } catch (_) {}
     persistSupplyState();
     refreshAllSupplyViews();
     closeModalEl('modal-quote-cart');
