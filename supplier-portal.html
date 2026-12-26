@@ -20,7 +20,10 @@
     .btn-outline { background: transparent; color: #e2e8f0; }
     .muted { color: #94a3b8; font-size: 0.85rem; }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; background: rgba(37,99,235,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4); }
-    .login-box { max-width: 440px; margin: 40px auto; }
+    .login-box { max-width: 460px; margin: 40px auto; }
+    .preview-box { margin-top: 12px; padding: 14px; background: #0f172a; border: 1px solid rgba(59,130,246,0.45); border-radius: 12px; text-align: center; }
+    .preview-box .logo-bg { background: #fff; display: inline-block; padding: 10px; border-radius: 8px; margin-bottom: 8px; }
+    .preview-box img { max-height: 120px; max-width: 240px; object-fit: contain; display: block; }
   </style>
 </head>
 <body>
@@ -30,6 +33,7 @@
       const STORAGE_KEY = 'MULTI_HOTEL_CMMS_V7_STATE';
       const AUTH_KEY = 'ALWATEEN_SUP_PORTAL_AUTH_V1';
       const VAT_RATE = 0.15;
+      const MAX_LOGO_BYTES = 110 * 1024;
       const params = new URLSearchParams(window.location.search || '');
       const requestedId = (params.get('id') || params.get('supplierPortal') || '').trim();
       const wrap = document.getElementById('portal-app');
@@ -42,11 +46,17 @@
       function fmt(n) {
         return (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.س';
       }
+      function fmtDate(d) {
+        return (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear();
+      }
       function stLabel(s) {
         return ({
           pending_supplier: 'بانتظار مراجعة المورد',
           pending_hotel_approval: 'بانتظار اعتماد الفندق',
+          pending_hotel: 'بانتظار اعتماد الفندق',
+          quoted: 'بانتظار اعتماد الفندق',
           approved_for_execution: 'تمت موافقة الفندق - جاري الشحن والتوصيل',
+          deferred: 'مؤجل للمراجعة',
           executed: 'تم التوريد',
           closed: 'مغلق بعد التوريد',
           rejected: 'مرفوض من الفندق'
@@ -90,6 +100,69 @@
       function saveState(st) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (_) {}
       }
+      function saveAuthSession(sup) {
+        sessionStorage.setItem(AUTH_KEY, JSON.stringify({
+          supplierId: sup.id,
+          username: String(sup.username || '').trim().toLowerCase(),
+          passwordHash: String(sup.passwordHash || ''),
+          authVersion: Number(sup.authVersion || 1),
+          at: Date.now()
+        }));
+      }
+      function isSessionValid(savedAuth, sup) {
+        if (!savedAuth || !sup || sup.active === false) return false;
+        if (String(savedAuth.supplierId || '').toLowerCase() !== String(sup.id || '').toLowerCase()) return false;
+        const curUser = String(sup.username || '').trim().toLowerCase();
+        const curHash = String(sup.passwordHash || '');
+        const curVer = Number(sup.authVersion || 1);
+        if (savedAuth.username !== undefined && String(savedAuth.username || '').trim().toLowerCase() !== curUser) return false;
+        if (savedAuth.passwordHash !== undefined && String(savedAuth.passwordHash || '') !== curHash) return false;
+        if (savedAuth.authVersion !== undefined && Number(savedAuth.authVersion || 1) !== curVer) return false;
+        return true;
+      }
+      function compressLogoFile(file) {
+        return new Promise(function (resolve) {
+          if (!file) return resolve(null);
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            const img = new Image();
+            img.onload = function () {
+              const canvas = document.createElement('canvas');
+              let w = img.width;
+              let h = img.height;
+              const maxDim = 500;
+              if (w > maxDim || h > maxDim) {
+                if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                else { w = Math.round((w * maxDim) / h); h = maxDim; }
+              }
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              let quality = 0.85;
+              let out = canvas.toDataURL('image/jpeg', quality);
+              while (out.length > MAX_LOGO_BYTES * 1.37 && quality > 0.25) {
+                quality -= 0.08;
+                out = canvas.toDataURL('image/jpeg', quality);
+              }
+              resolve({
+                dataUrl: out,
+                origKB: (file.size / 1024).toFixed(1),
+                compKB: (((out.length * 3) / 4) / 1024).toFixed(1)
+              });
+            };
+            img.onerror = function () {
+              const rawUrl = String(ev.target.result || '');
+              resolve(rawUrl ? { dataUrl: rawUrl, origKB: (file.size / 1024).toFixed(1), compKB: (file.size / 1024).toFixed(1) } : null);
+            };
+            img.src = String(ev.target.result || '');
+          };
+          reader.onerror = function () { resolve(null); };
+          reader.readAsDataURL(file);
+        });
+      }
 
       let st = loadState();
       if (!st || typeof st !== 'object') {
@@ -103,7 +176,9 @@
           username: 'supplier1',
           passwordPlain: '1234',
           taxNumber: '300000000000003',
+          nationalAddress: '',
           iban: 'SA0000000000000000000000',
+          authVersion: 1,
           active: true,
           items: []
         }];
@@ -112,23 +187,34 @@
       st.supplierQuotes = Array.isArray(st.supplierQuotes) ? st.supplierQuotes : [];
       st.customPartRequests = Array.isArray(st.customPartRequests) ? st.customPartRequests : [];
 
-      let authedSupId = '';
+      let savedAuth = null;
+      let revokedNotice = '';
       try {
-        const savedAuth = JSON.parse(sessionStorage.getItem(AUTH_KEY) || 'null');
-        if (savedAuth && savedAuth.supplierId) authedSupId = savedAuth.supplierId;
+        savedAuth = JSON.parse(sessionStorage.getItem(AUTH_KEY) || 'null');
       } catch (_) {}
 
-      const activeSup = st.suppliers.find(s => String(s.id || '').toLowerCase() === String(authedSupId || '').toLowerCase()) || null;
+      let activeSup = null;
+      if (savedAuth && savedAuth.supplierId) {
+        const matched = st.suppliers.find(s => String(s.id || '').toLowerCase() === String(savedAuth.supplierId || '').toLowerCase()) || null;
+        if (isSessionValid(savedAuth, matched)) {
+          activeSup = matched;
+        } else {
+          sessionStorage.removeItem(AUTH_KEY);
+          revokedNotice = 'تم تحديث بيانات الدخول أو إيقاف الحساب من قِبل إدارة الشركة. يرجى تسجيل الدخول بالبيانات الجديدة.';
+        }
+      }
+
       const presetSup = st.suppliers.find(s => String(s.id || '').toLowerCase() === String(requestedId || '').toLowerCase()) || null;
 
-      if (!activeSup) {
+      function renderLogin(msg) {
         wrap.innerHTML =
           '<div class="portal-card login-box">' +
             '<h2 style="margin-top:0;">دخول بوابة الموردين</h2>' +
-            '<p class="muted">سجّل الدخول باسم المستخدم وكلمة المرور المحددين من الإدارة لفتح صفحتك فقط. (في حال عدم وجود موردين سابقين تم تفعيل حساب تجريبي: <strong>supplier1</strong> / <strong>1234</strong>)</p>' +
+            '<p class="muted">سجّل الدخول باسم المستخدم وكلمة المرور المحددين من إدارة الشركة لفتح صفحتك فقط.</p>' +
+            (msg ? '<div style="background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.4);color:#fca5a5;padding:10px;border-radius:10px;margin-bottom:12px;font-size:0.86rem;">' + esc(msg) + '</div>' : '') +
             '<div style="display:flex;flex-direction:column;gap:10px;">' +
               '<label>اسم المستخدم</label>' +
-              '<input id="sup-login-user" type="text" value="' + esc(presetSup ? (presetSup.username || '') : '') + '" placeholder="مثال: supplier1" />' +
+              '<input id="sup-login-user" type="text" value="' + esc(presetSup && !msg ? (presetSup.username || '') : '') + '" placeholder="اسم المستخدم" />' +
               '<label>كلمة المرور</label>' +
               '<input id="sup-login-pass" type="password" placeholder="كلمة المرور" />' +
               '<button id="sup-login-btn" class="btn btn-primary">دخول إلى بوابتي</button>' +
@@ -136,9 +222,11 @@
             '</div>' +
           '</div>';
         document.getElementById('sup-login-btn').addEventListener('click', async function () {
+          const fresh = loadState();
+          const suppliersList = (fresh && Array.isArray(fresh.suppliers)) ? fresh.suppliers : st.suppliers;
           const u = document.getElementById('sup-login-user').value.trim().toLowerCase();
           const p = document.getElementById('sup-login-pass').value;
-          const found = st.suppliers.find(s => s.active !== false && String(s.username || '').trim().toLowerCase() === u);
+          const found = suppliersList.find(s => s.active !== false && String(s.username || '').trim().toLowerCase() === u);
           if (!found) {
             document.getElementById('sup-login-err').textContent = 'اسم المستخدم غير صحيح أو الحساب موقوف.';
             return;
@@ -148,14 +236,36 @@
             document.getElementById('sup-login-err').textContent = 'كلمة المرور غير صحيحة.';
             return;
           }
-          sessionStorage.setItem(AUTH_KEY, JSON.stringify({ supplierId: found.id, at: Date.now() }));
+          saveAuthSession(found);
           location.replace(location.pathname + '?id=' + encodeURIComponent(found.id));
         });
+        document.getElementById('sup-login-pass').addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') document.getElementById('sup-login-btn').click();
+        });
+      }
+
+      if (!activeSup) {
+        renderLogin(revokedNotice);
         return;
       }
 
       const sup = activeSup;
       sup.items = Array.isArray(sup.items) ? sup.items : [];
+      let pendingLogo = null;
+
+      function ensureStillAuthorized() {
+        const fresh = loadState();
+        if (!fresh || !Array.isArray(fresh.suppliers)) return true;
+        const freshSup = fresh.suppliers.find(s => String(s.id || '').toLowerCase() === String(sup.id || '').toLowerCase()) || null;
+        let curAuth = null;
+        try { curAuth = JSON.parse(sessionStorage.getItem(AUTH_KEY) || 'null'); } catch (_) {}
+        if (!isSessionValid(curAuth, freshSup)) {
+          sessionStorage.removeItem(AUTH_KEY);
+          renderLogin('تم تغيير اسم المستخدم أو كلمة المرور أو إيقاف الحساب من قِبل إدارة الشركة. يرجى تسجيل الدخول مجددًا.');
+          return false;
+        }
+        return true;
+      }
 
       window.portalActions = {
         logout() {
@@ -163,6 +273,7 @@
           location.replace(location.pathname);
         },
         addItem() {
+          if (!ensureStillAuthorized()) return;
           const code = document.getElementById('p-code').value.trim();
           const name = document.getElementById('p-name').value.trim();
           const price = Math.max(0, Number(document.getElementById('p-price').value || 0));
@@ -172,10 +283,12 @@
           saveState(st); render();
         },
         delItem(itemId) {
+          if (!ensureStillAuthorized()) return;
           sup.items = sup.items.filter(i => i.id !== itemId);
           saveState(st); render();
         },
         approveQuote(qId) {
+          if (!ensureStillAuthorized()) return;
           const q = st.supplierQuotes.find(x => x.id === qId);
           if (!q) return;
           let sub = 0;
@@ -193,6 +306,7 @@
           saveState(st); render();
         },
         markExecuted(qId) {
+          if (!ensureStillAuthorized()) return;
           const q = st.supplierQuotes.find(x => x.id === qId);
           if (!q) return;
           q.status = 'executed';
@@ -200,6 +314,7 @@
           saveState(st); render();
         },
         closeQuote(qId) {
+          if (!ensureStillAuthorized()) return;
           const q = st.supplierQuotes.find(x => x.id === qId);
           if (!q) return;
           q.status = 'closed';
@@ -207,6 +322,7 @@
           saveState(st); render();
         },
         quoteCustom(rId) {
+          if (!ensureStillAuthorized()) return;
           const r = st.customPartRequests.find(x => x.id === rId);
           if (!r) return;
           const pr = Math.max(0, Number(document.getElementById('cp-pr-' + rId).value || 0));
@@ -216,126 +332,288 @@
           saveState(st); render();
         },
         execCustom(rId) {
+          if (!ensureStillAuthorized()) return;
           const r = st.customPartRequests.find(x => x.id === rId);
           if (!r) return;
           r.status = 'executed';
           saveState(st); render();
         },
         closeCustom(rId) {
+          if (!ensureStillAuthorized()) return;
           const r = st.customPartRequests.find(x => x.id === rId);
           if (!r) return;
           r.status = 'closed';
           saveState(st); render();
         },
-        uploadLogo(inputEl) {
+        async previewLogo(inputEl) {
+          if (!ensureStillAuthorized()) return;
           const file = inputEl && inputEl.files && inputEl.files[0];
           if (!file) return;
-          const reader = new FileReader();
-          reader.onload = function (ev) {
-            sup.logo = String(ev.target.result || '');
-            saveState(st);
-            render();
-            alert('تم تحديث شعار المورد بنجاح');
-          };
-          reader.readAsDataURL(file);
+          const res = await compressLogoFile(file);
+          inputEl.value = '';
+          if (!res || !res.dataUrl) { alert('تعذر قراءة ملف الصورة'); return; }
+          pendingLogo = res;
+          render();
+        },
+        confirmLogo() {
+          if (!ensureStillAuthorized() || !pendingLogo) return;
+          sup.logo = pendingLogo.dataUrl;
+          pendingLogo = null;
+          saveState(st);
+          render();
+          alert('تم حفظ شعار المورد المضغوط بنجاح');
+        },
+        cancelLogo() {
+          pendingLogo = null;
+          render();
+        },
+        removeLogo() {
+          if (!ensureStillAuthorized()) return;
+          if (!confirm('هل تريد حذف الشعار الحالي؟')) return;
+          sup.logo = '';
+          pendingLogo = null;
+          saveState(st);
+          render();
         },
         saveProfile() {
+          if (!ensureStillAuthorized()) return;
           const na = (document.getElementById('p-sup-national-address')?.value || '').trim();
           const tax = (document.getElementById('p-sup-tax')?.value || '').trim();
           const iban = (document.getElementById('p-sup-iban')?.value || '').trim();
           sup.nationalAddress = na;
-          if (tax) sup.taxNumber = tax;
-          if (iban) sup.iban = iban;
+          sup.taxNumber = tax;
+          sup.iban = iban;
           saveState(st);
           render();
           alert('تم حفظ بيانات المورد والعنوان الوطني بنجاح');
         },
         async changeOwnPassword() {
+          if (!ensureStillAuthorized()) return;
           const p = (document.getElementById('p-sup-new-pass')?.value || '').trim();
           if (!p) { alert('أدخل كلمة المرور الجديدة'); return; }
           sup.passwordHash = await hashPass(p);
           sup.passwordPlain = p;
+          sup.authVersion = (Number(sup.authVersion) || 1) + 1;
+          sup.credentialsUpdatedAt = new Date().toISOString();
           saveState(st);
+          saveAuthSession(sup);
           document.getElementById('p-sup-new-pass').value = '';
           alert('تم تغيير كلمة المرور بنجاح');
         },
-        printDoc(html, title) {
+        openPrintWindow(title, bodyHtml) {
           const w = window.open('', '_blank', 'width=900,height=780');
           if (!w) return;
-          const css = '@page{size:A4;margin:14mm;}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#111827;margin:0;padding:18px;background:#fff}'
-            + '.q-sheet{border:1px solid #cbd5e1;border-radius:10px;padding:18px}'
-            + '.q-header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1e3a8a;padding-bottom:12px;margin-bottom:14px}'
-            + '.logo-box img{max-height:70px;max-width:160px;object-fit:contain}'
-            + '.logo-placeholder{padding:12px 18px;border:2px dashed #94a3b8;color:#475569;font-weight:700;border-radius:8px}'
-            + '.q-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}'
-            + '.q-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7}'
-            + 'table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}'
-            + 'th{background:#1e3a8a;color:#fff;padding:8px;border:1px solid #1e3a8a;text-align:right}'
-            + 'td{border:1px solid #cbd5e1;padding:8px;text-align:right}'
-            + '.totals{width:320px;margin-right:auto;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}'
-            + '.totals div{display:flex;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:13px}'
-            + '.totals .grand{background:#1e3a8a;color:#fff;font-weight:700;font-size:15px;border-bottom:none}';
-          w.document.write('<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>' + esc(title || 'عرض سعر') + '</title><style>' + css + '</style></head><body>' + html + '<script>window.onload=function(){window.print();};<\/script></body></html>');
+          const css =
+            "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;margin:0;padding:24px 28px;color:#1e293b;background:#fff;font-size:12px;}" +
+            ".top-header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #cbd5e1;padding-bottom:14px;margin-bottom:16px;gap:12px;}" +
+            ".co-box{width:34%;line-height:1.5;font-size:11px;color:#334155;}" +
+            ".co-box.right{text-align:right;direction:rtl;}" +
+            ".co-box.left{text-align:left;direction:ltr;}" +
+            ".logo-box{width:32%;display:flex;justify-content:center;align-items:center;}" +
+            ".logo-box img{max-height:74px;max-width:160px;object-fit:contain;border-radius:6px;}" +
+            ".logo-placeholder{border:1px dashed #94a3b8;padding:12px 18px;border-radius:8px;font-weight:800;color:#475569;text-align:center;font-size:13px;}" +
+            ".cust-row{display:flex;justify-content:space-between;margin-bottom:16px;gap:16px;font-size:11.5px;line-height:1.6;}" +
+            ".cust-col{width:48%;}" +
+            ".cust-col.right{text-align:right;direction:rtl;}" +
+            ".cust-col.left{text-align:left;direction:ltr;}" +
+            ".q-title-bar{display:flex;justify-content:space-between;align-items:center;color:#475569;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;}" +
+            ".q-title-bar h2{margin:0;font-size:20px;font-weight:700;color:#334155;}" +
+            ".meta-row{display:flex;justify-content:space-between;font-size:11px;margin-bottom:12px;line-height:1.8;}" +
+            ".meta-left{direction:ltr;text-align:left;width:45%;}" +
+            ".meta-right{direction:rtl;text-align:right;width:45%;}" +
+            ".meta-center{text-align:center;width:20%;font-weight:600;color:#1e293b;}" +
+            "table.qt{width:100%;border-collapse:collapse;margin-top:8px;font-size:11px;}" +
+            "table.qt th{border:1px solid #94a3b8;background:#f8fafc;color:#1e293b;padding:7px 6px;text-align:center;font-weight:700;}" +
+            "table.qt td{border:1px solid #cbd5e1;padding:7px 6px;vertical-align:middle;}" +
+            ".totals-wrap{display:flex;justify-content:flex-end;margin-top:16px;}" +
+            ".totals-box{width:320px;border-collapse:collapse;font-size:12px;}" +
+            ".totals-box td{padding:6px 10px;border-bottom:1px solid #e2e8f0;}" +
+            ".totals-box tr.grand td{font-weight:900;font-size:13.5px;border-top:2px solid #334155;border-bottom:2px solid #334155;background:#f8fafc;}" +
+            ".extra-imgs{margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;}" +
+            ".extra-imgs img{max-width:180px;max-height:160px;border:1px solid #cbd5e1;border-radius:6px;object-fit:contain;}" +
+            ".terms{margin-top:22px;padding-top:12px;border-top:1px solid #cbd5e1;font-size:10.5px;line-height:1.65;color:#475569;direction:ltr;text-align:left;}" +
+            ".terms h4{margin:0 0 6px;font-size:12px;color:#334155;}" +
+            "@media print { body{padding:10px 14px;} }";
+          w.document.write('<!doctype html><html lang="ar"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body>' + bodyHtml + '<script>window.onload=function(){window.print();};<\/script></body></html>');
           w.document.close();
         },
         printQuote(qId) {
+          if (!ensureStillAuthorized()) return;
           const q = st.supplierQuotes.find(x => x.id === qId);
           if (!q) return;
-          const logoHtml = sup.logo ? '<img src="' + esc(sup.logo) + '" alt="Logo">' : '<div class="logo-placeholder">' + esc(sup.companyName || 'LOGO') + '</div>';
-          let sub = 0;
-          const rows = (q.items || []).map(function (i, idx) {
+          const supName = sup.companyName || q.supplierSnapshot?.companyName || '';
+          const supAddr = sup.nationalAddress || sup.address || q.supplierSnapshot?.nationalAddress || q.supplierSnapshot?.address || 'Makkah / Jeddah, Saudi Arabia';
+          const supCr = sup.crNumber || q.supplierSnapshot?.crNumber || '';
+          const supTax = sup.taxNumber || q.supplierSnapshot?.taxNumber || '';
+          const supIban = sup.iban || q.supplierSnapshot?.iban || '';
+          const supLogo = sup.logo || q.supplierSnapshot?.logo || '';
+          const hotelName = q.hotelProfile?.hotelName || '';
+          const hotelAddr = q.hotelProfile?.nationalAddress || '';
+          const hotelTax = q.hotelProfile?.taxNumber || '';
+          const createdDate = q.createdAt ? new Date(q.createdAt) : new Date();
+          const expDate = new Date(createdDate.getTime() + 15 * 24 * 60 * 60 * 1000);
+
+          let untaxed = 0;
+          const rows = (q.items || []).map(function (i) {
             const qty = Number(i.qty) || 1;
-            const pr = Number(i.price) || 0;
-            const line = qty * pr;
-            sub += line;
-            return '<tr><td>' + (idx + 1) + '</td><td>' + esc(i.code || '') + '</td><td>' + esc(i.name || '') + '</td><td>' + qty + '</td><td>' + fmt(pr) + '</td><td>' + fmt(line) + '</td></tr>';
+            const unitPrice = Number(i.price) || 0;
+            const exclVat = unitPrice * qty;
+            const vat = exclVat * VAT_RATE;
+            const inclVat = exclVat + vat;
+            untaxed += exclVat;
+            const imgHtml = i.image ? '<img src="' + esc(i.image) + '" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:4px;border:1px solid #e2e8f0;">' : '—';
+            return '<tr>' +
+              '<td style="text-align:right;font-weight:600;">' + fmt(inclVat) + '</td>' +
+              '<td style="text-align:right;">' + fmt(vat) + '</td>' +
+              '<td style="text-align:right;">' + fmt(exclVat) + '</td>' +
+              '<td style="text-align:right;">' + fmt(unitPrice) + '</td>' +
+              '<td style="text-align:center;">' + qty + '<br><span style="font-size:10px;color:#64748b;">PCS</span></td>' +
+              '<td style="text-align:center;">' + imgHtml + '</td>' +
+              '<td style="text-align:right;"><strong>' + esc(i.name || '') + '</strong>' + (i.code ? '<div style="font-size:10px;color:#64748b;">Code: ' + esc(i.code) + '</div>' : '') + '</td>' +
+            '</tr>';
           }).join('');
-          const vat = Number((sub * VAT_RATE).toFixed(2));
-          const grand = Number((sub + vat).toFixed(2));
-          const html = '<div class="q-sheet">'
-            + '<div class="q-header">'
-              + '<div><h2 style="margin:0;color:#1e3a8a;">عرض سعر / طلب توريد</h2><div style="font-size:13px;color:#475569;margin-top:4px;">رقم المرجع: <strong>' + esc(q.id) + '</strong> • الحالة: ' + esc(stLabel(q.status)) + '</div></div>'
-              + '<div class="logo-box">' + logoHtml + '</div>'
-            + '</div>'
-            + '<div class="q-grid">'
-              + '<div class="q-box"><strong>بيانات المورد:</strong><br>' + esc(sup.companyName || '') + '<br>الرقم الضريبي: ' + esc(sup.taxNumber || '—') + '<br>العنوان الوطني: ' + esc(sup.nationalAddress || '—') + '<br>الآيبان: <span dir="ltr">' + esc(sup.iban || '—') + '</span></div>'
-              + '<div class="q-box"><strong>بيانات العميل (الفندق):</strong><br>' + esc(q.hotelProfile?.hotelName || '—') + '<br>الرقم الضريبي: ' + esc(q.hotelProfile?.taxNumber || '—') + '<br>العنوان الوطني: ' + esc(q.hotelProfile?.nationalAddress || '—') + '</div>'
-            + '</div>'
-            + '<table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody>' + rows + '</tbody></table>'
-            + '<div class="totals">'
-              + '<div><span>الإجمالي قبل الضريبة</span><strong>' + fmt(sub) + '</strong></div>'
-              + '<div><span>ضريبة القيمة المضافة (15%)</span><strong>' + fmt(vat) + '</strong></div>'
-              + '<div class="grand"><span>الإجمالي شامل الضريبة</span><span>' + fmt(grand) + '</span></div>'
-            + '</div>'
-            + '</div>';
-          this.printDoc(html, 'عرض سعر ' + q.id);
+          const vatTotal = Number((untaxed * VAT_RATE).toFixed(2));
+          const grandTotal = Number((untaxed + vatTotal).toFixed(2));
+
+          const html =
+            '<div class="top-header">' +
+              '<div class="co-box left">' +
+                '<div style="font-weight:800;font-size:12px;color:#0f172a;">' + esc(supName) + '</div>' +
+                '<div>' + esc(supAddr) + '</div>' +
+                (supCr ? '<div>CR No: ' + esc(supCr) + '</div>' : '') +
+                '<div>VAT ID: ' + esc(supTax || '—') + '</div>' +
+                (supIban ? '<div>IBAN: ' + esc(supIban) + '</div>' : '') +
+              '</div>' +
+              '<div class="logo-box">' +
+                (supLogo ? '<img src="' + esc(supLogo) + '" alt="Logo">' : '<div class="logo-placeholder">' + esc(supName || 'LOGO') + '</div>') +
+              '</div>' +
+              '<div class="co-box right">' +
+                '<div style="font-weight:800;font-size:12px;color:#0f172a;">' + esc(supName) + '</div>' +
+                '<div>' + esc(supAddr) + '</div>' +
+                (supCr ? '<div>السجل التجاري: ' + esc(supCr) + '</div>' : '') +
+                '<div>الرقم الضريبي: ' + esc(supTax || '—') + '</div>' +
+                (supIban ? '<div>الآيبان: <span dir="ltr">' + esc(supIban) + '</span></div>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="cust-row">' +
+              '<div class="cust-col left"><div><strong>Customer:</strong> ' + esc(hotelName) + '</div><div><strong>Address:</strong> ' + esc(hotelAddr) + '</div><div><strong>VAT Number:</strong> ' + esc(hotelTax) + '</div></div>' +
+              '<div class="cust-col right"><div><strong>العميل:</strong> ' + esc(hotelName) + '</div><div><strong>العنوان:</strong> ' + esc(hotelAddr) + '</div><div><strong>الرقم الضريبي:</strong> ' + esc(hotelTax) + '</div></div>' +
+            '</div>' +
+            '<div class="q-title-bar"><h2>Quotation</h2><h2>' + esc(q.id) + '</h2><h2>عرض سعر</h2></div>' +
+            '<div class="meta-row">' +
+              '<div class="meta-left"><div><strong>Order Date:</strong></div><div><strong>Expiration:</strong></div><div><strong>Status:</strong></div></div>' +
+              '<div class="meta-center"><div>' + fmtDate(createdDate) + '</div><div>' + fmtDate(expDate) + '</div><div>' + esc(stLabel(q.status)) + '</div></div>' +
+              '<div class="meta-right"><div><strong>تاريخ الطلب:</strong></div><div><strong>تاريخ الانتهاء:</strong></div><div><strong>الحالة:</strong></div></div>' +
+            '</div>' +
+            '<div style="text-align:right;font-size:11px;font-weight:700;margin-bottom:4px;direction:rtl;">العملة / Currency: SAR</div>' +
+            '<table class="qt"><thead><tr>' +
+              '<th>TOTAL INCL. VAT<br>الإجمالي شامل الضريبة</th>' +
+              '<th>VAT<br>ضريبة القيمة المضافة</th>' +
+              '<th>TOTAL EXCL. VAT<br>الإجمالي قبل الضريبة</th>' +
+              '<th>UNIT PRICE<br>سعر الوحدة</th>' +
+              '<th>QTY<br>الكمية</th>' +
+              '<th>IMAGE<br>الصورة</th>' +
+              '<th>DESCRIPTION<br>الوصف</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody></table>' +
+            '<div class="totals-wrap"><table class="totals-box">' +
+              '<tr><td><strong>Untaxed Amount</strong><br><span style="font-size:10.5px;color:#475569;">المبلغ قبل الضريبة</span></td><td style="text-align:right;">' + fmt(untaxed) + ' SAR</td></tr>' +
+              '<tr><td><strong>VAT Taxes (15%)</strong><br><span style="font-size:10.5px;color:#475569;">ضريبة القيمة المضافة</span></td><td style="text-align:right;">' + fmt(vatTotal) + ' SAR</td></tr>' +
+              '<tr class="grand"><td>Total<br><span style="font-size:11px;">الإجمالي</span></td><td style="text-align:right;">' + fmt(grandTotal) + ' SAR</td></tr>' +
+            '</table></div>' +
+            '<div class="terms">' +
+              '<h4>Terms &amp; Conditions / الشروط والأحكام</h4>' +
+              '<div><strong>1- Validity of Quotation:</strong> This quotation is valid for (15) days from the date of issuance, unless otherwise stated in writing.</div>' +
+              '<div><strong>2- Order Confirmation:</strong> This quotation shall not be considered binding unless written approval is received from the client or an official purchase order is issued.</div>' +
+              '<div><strong>3- Payment Terms:</strong> Credit / Transfer to supplier IBAN.</div>' +
+              '<div><strong>4- Delivery Time:</strong> EX-Work / As agreed.</div>' +
+            '</div>';
+          this.openPrintWindow('عرض سعر / Quotation ' + q.id, html);
         },
         printCustom(rId) {
+          if (!ensureStillAuthorized()) return;
           const r = st.customPartRequests.find(x => x.id === rId);
           if (!r) return;
-          const logoHtml = sup.logo ? '<img src="' + esc(sup.logo) + '" alt="Logo">' : '<div class="logo-placeholder">' + esc(sup.companyName || 'LOGO') + '</div>';
+          const supName = sup.companyName || '';
+          const supAddr = sup.nationalAddress || sup.address || 'Makkah / Jeddah, Saudi Arabia';
+          const supCr = sup.crNumber || '';
+          const supTax = sup.taxNumber || '';
+          const supIban = sup.iban || '';
+          const supLogo = sup.logo || '';
+          const hProf = (st.hotelProfiles && st.hotelProfiles[r.hotelId]) || {};
+          const hotelName = r.hotelName || hProf.hotelName || '';
+          const hotelAddr = hProf.nationalAddress || '';
+          const hotelTax = hProf.taxNumber || '';
+          const createdDate = r.createdAt ? new Date(r.createdAt) : new Date();
+          const expDate = new Date(createdDate.getTime() + 15 * 24 * 60 * 60 * 1000);
           const qty = Number(r.qty) || 1;
-          const unit = Number(r.quotedPrice) || 0;
-          const sub = qty * unit;
-          const vat = Number((sub * VAT_RATE).toFixed(2));
-          const grand = Number((sub + vat).toFixed(2));
-          const html = '<div class="q-sheet">'
-            + '<div class="q-header">'
-              + '<div><h2 style="margin:0;color:#1e3a8a;">عرض سعر قطعة غير مدرجة</h2><div style="font-size:13px;color:#475569;margin-top:4px;">رقم المرجع: <strong>' + esc(r.id) + '</strong> • الحالة: ' + esc(stLabel(r.status)) + '</div></div>'
-              + '<div class="logo-box">' + logoHtml + '</div>'
-            + '</div>'
-            + '<div class="q-grid">'
-              + '<div class="q-box"><strong>بيانات المورد:</strong><br>' + esc(sup.companyName || '') + '<br>الرقم الضريبي: ' + esc(sup.taxNumber || '—') + '<br>العنوان الوطني: ' + esc(sup.nationalAddress || '—') + '</div>'
-              + '<div class="q-box"><strong>بيانات العميل (الفندق):</strong><br>' + esc(r.hotelName || '—') + '</div>'
-            + '</div>'
-            + '<table><thead><tr><th>اسم القطعة</th><th>رقم القطعة</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody><tr><td>' + esc(r.partName || '') + '</td><td>' + esc(r.partNumber || '') + '</td><td>' + qty + '</td><td>' + fmt(unit) + '</td><td>' + fmt(sub) + '</td></tr></tbody></table>'
-            + '<div class="totals">'
-              + '<div><span>الإجمالي قبل الضريبة</span><strong>' + fmt(sub) + '</strong></div>'
-              + '<div><span>ضريبة القيمة المضافة (15%)</span><strong>' + fmt(vat) + '</strong></div>'
-              + '<div class="grand"><span>الإجمالي شامل الضريبة</span><span>' + fmt(grand) + '</span></div>'
-            + '</div>'
-            + '</div>';
-          this.printDoc(html, 'طلب قطعة ' + r.id);
+          const unitPrice = Number(r.quotedPrice) || 0;
+          const exclVat = unitPrice * qty;
+          const vat = Number((exclVat * VAT_RATE).toFixed(2));
+          const inclVat = Number((exclVat + vat).toFixed(2));
+          const imgHtml = r.partImage ? '<img src="' + esc(r.partImage) + '" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:4px;border:1px solid #e2e8f0;">' : '—';
+
+          const html =
+            '<div class="top-header">' +
+              '<div class="co-box left">' +
+                '<div style="font-weight:800;font-size:12px;color:#0f172a;">' + esc(supName) + '</div>' +
+                '<div>' + esc(supAddr) + '</div>' +
+                (supCr ? '<div>CR No: ' + esc(supCr) + '</div>' : '') +
+                '<div>VAT ID: ' + esc(supTax || '—') + '</div>' +
+                (supIban ? '<div>IBAN: ' + esc(supIban) + '</div>' : '') +
+              '</div>' +
+              '<div class="logo-box">' +
+                (supLogo ? '<img src="' + esc(supLogo) + '" alt="Logo">' : '<div class="logo-placeholder">' + esc(supName || 'LOGO') + '</div>') +
+              '</div>' +
+              '<div class="co-box right">' +
+                '<div style="font-weight:800;font-size:12px;color:#0f172a;">' + esc(supName) + '</div>' +
+                '<div>' + esc(supAddr) + '</div>' +
+                (supCr ? '<div>السجل التجاري: ' + esc(supCr) + '</div>' : '') +
+                '<div>الرقم الضريبي: ' + esc(supTax || '—') + '</div>' +
+                (supIban ? '<div>الآيبان: <span dir="ltr">' + esc(supIban) + '</span></div>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="cust-row">' +
+              '<div class="cust-col left"><div><strong>Customer:</strong> ' + esc(hotelName) + '</div><div><strong>Address:</strong> ' + esc(hotelAddr) + '</div><div><strong>VAT Number:</strong> ' + esc(hotelTax) + '</div></div>' +
+              '<div class="cust-col right"><div><strong>العميل:</strong> ' + esc(hotelName) + '</div><div><strong>العنوان:</strong> ' + esc(hotelAddr) + '</div><div><strong>الرقم الضريبي:</strong> ' + esc(hotelTax) + '</div></div>' +
+            '</div>' +
+            '<div class="q-title-bar"><h2>Custom Part RFQ</h2><h2>' + esc(r.id) + '</h2><h2>طلب قطعة غير مدرجة</h2></div>' +
+            '<div class="meta-row">' +
+              '<div class="meta-left"><div><strong>Order Date:</strong></div><div><strong>Expiration:</strong></div><div><strong>Status:</strong></div></div>' +
+              '<div class="meta-center"><div>' + fmtDate(createdDate) + '</div><div>' + fmtDate(expDate) + '</div><div>' + esc(stLabel(r.status)) + '</div></div>' +
+              '<div class="meta-right"><div><strong>تاريخ الطلب:</strong></div><div><strong>تاريخ الانتهاء:</strong></div><div><strong>الحالة:</strong></div></div>' +
+            '</div>' +
+            '<div style="text-align:right;font-size:11px;font-weight:700;margin-bottom:4px;direction:rtl;">العملة / Currency: SAR</div>' +
+            '<table class="qt"><thead><tr>' +
+              '<th>TOTAL INCL. VAT<br>الإجمالي شامل الضريبة</th>' +
+              '<th>VAT<br>ضريبة القيمة المضافة</th>' +
+              '<th>TOTAL EXCL. VAT<br>الإجمالي قبل الضريبة</th>' +
+              '<th>UNIT PRICE<br>سعر الوحدة</th>' +
+              '<th>QTY<br>الكمية</th>' +
+              '<th>IMAGE<br>الصورة</th>' +
+              '<th>DESCRIPTION<br>الوصف</th>' +
+            '</tr></thead><tbody><tr>' +
+              '<td style="text-align:right;font-weight:600;">' + fmt(inclVat) + '</td>' +
+              '<td style="text-align:right;">' + fmt(vat) + '</td>' +
+              '<td style="text-align:right;">' + fmt(exclVat) + '</td>' +
+              '<td style="text-align:right;">' + fmt(unitPrice) + '</td>' +
+              '<td style="text-align:center;">' + qty + '<br><span style="font-size:10px;color:#64748b;">PCS</span></td>' +
+              '<td style="text-align:center;">' + imgHtml + '</td>' +
+              '<td style="text-align:right;"><strong>' + esc(r.partName || '') + '</strong>' + (r.partNumber ? '<div style="font-size:10px;color:#64748b;">Code: ' + esc(r.partNumber) + '</div>' : '') + '</td>' +
+            '</tr></tbody></table>' +
+            '<div class="totals-wrap"><table class="totals-box">' +
+              '<tr><td><strong>Untaxed Amount</strong><br><span style="font-size:10.5px;color:#475569;">المبلغ قبل الضريبة</span></td><td style="text-align:right;">' + fmt(exclVat) + ' SAR</td></tr>' +
+              '<tr><td><strong>VAT Taxes (15%)</strong><br><span style="font-size:10.5px;color:#475569;">ضريبة القيمة المضافة</span></td><td style="text-align:right;">' + fmt(vat) + ' SAR</td></tr>' +
+              '<tr class="grand"><td>Total<br><span style="font-size:11px;">الإجمالي</span></td><td style="text-align:right;">' + fmt(inclVat) + ' SAR</td></tr>' +
+            '</table></div>' +
+            ((r.partImage || r.nameplateImage) ? '<div class="extra-imgs">' + (r.partImage ? '<img src="' + esc(r.partImage) + '" alt="صورة القطعة">' : '') + (r.nameplateImage ? '<img src="' + esc(r.nameplateImage) + '" alt="بيانات المعدة">' : '') + '</div>' : '') +
+            '<div class="terms">' +
+              '<h4>Terms &amp; Conditions / الشروط والأحكام</h4>' +
+              '<div><strong>1- Validity of Quotation:</strong> This quotation is valid for (15) days from the date of issuance, unless otherwise stated in writing.</div>' +
+              '<div><strong>2- Order Confirmation:</strong> This quotation shall not be considered binding unless written approval is received from the client or an official purchase order is issued.</div>' +
+              '<div><strong>3- Payment Terms:</strong> Credit / Transfer to supplier IBAN.</div>' +
+              '<div><strong>4- Delivery Time:</strong> EX-Work / As agreed.</div>' +
+            '</div>';
+          this.openPrintWindow('طلب قطعة غير مدرجة / Custom Part ' + r.id, html);
         }
       };
 
@@ -345,30 +623,44 @@
         wrap.innerHTML =
           '<div class="portal-card">' +
             '<div class="row-flex">' +
-              '<div>' +
-                '<div style="display:flex;align-items:center;gap:12px;">' +
-                  (sup.logo ? '<img src="' + esc(sup.logo) + '" style="max-height:52px;max-width:120px;border-radius:8px;background:#fff;padding:3px;" />' : '') +
-                  '<div>' +
-                    '<h2 style="margin:0;">بوابة المورد: ' + esc(sup.companyName) + '</h2>' +
-                    '<div class="muted">الرقم الضريبي: ' + esc(sup.taxNumber || '—') + ' • العنوان الوطني: ' + esc(sup.nationalAddress || '—') + ' • الآيبان: <span dir="ltr">' + esc(sup.iban || '—') + '</span></div>' +
-                  '</div>' +
+              '<div style="display:flex;align-items:center;gap:12px;">' +
+                (sup.logo ? '<img src="' + esc(sup.logo) + '" style="max-height:52px;max-width:120px;border-radius:8px;background:#fff;padding:3px;object-fit:contain;" />' : '') +
+                '<div>' +
+                  '<h2 style="margin:0;">بوابة المورد: ' + esc(sup.companyName) + '</h2>' +
+                  '<div class="muted">اسم المستخدم: <strong>' + esc(sup.username || '—') + '</strong> • الرقم الضريبي: ' + esc(sup.taxNumber || '—') + ' • العنوان الوطني: ' + esc(sup.nationalAddress || '—') + ' • الآيبان: <span dir="ltr">' + esc(sup.iban || '—') + '</span></div>' +
                 '</div>' +
               '</div>' +
               '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-                '<label class="btn btn-outline" style="cursor:pointer;">🖼️ تغيير اللوجو <input type="file" accept="image/*" style="display:none;" onchange="portalActions.uploadLogo(this)"></label>' +
+                '<label class="btn btn-outline" style="cursor:pointer;">🖼️ تغيير اللوجو (ضغط ومعاينة) <input type="file" accept="image/*" style="display:none;" onchange="portalActions.previewLogo(this)"></label>' +
+                (sup.logo ? '<button class="btn btn-danger" onclick="portalActions.removeLogo()">حذف اللوجو</button>' : '') +
                 '<button class="btn btn-outline" onclick="portalActions.logout()">تسجيل خروج</button>' +
               '</div>' +
             '</div>' +
+            (pendingLogo ?
+              '<div class="preview-box">' +
+                '<div style="font-weight:700;margin-bottom:8px;">معاينة اللوجو بعد الضغط قبل الحفظ</div>' +
+                '<div class="logo-bg"><img src="' + esc(pendingLogo.dataUrl) + '" alt="معاينة اللوجو" /></div>' +
+                '<div class="muted" style="color:#34d399;margin-bottom:10px;">الحجم الأصلي: ' + esc(pendingLogo.origKB) + ' KB ← بعد الضغط: <strong>' + esc(pendingLogo.compKB) + ' KB</strong></div>' +
+                '<div style="display:flex;justify-content:center;gap:8px;">' +
+                  '<button class="btn btn-primary" onclick="portalActions.confirmLogo()">✅ اعتماد وحفظ اللوجو</button>' +
+                  '<button class="btn btn-outline" onclick="portalActions.cancelLogo()">✕ إلغاء</button>' +
+                '</div>' +
+              '</div>'
+            : '') +
             '<div class="form-grid" style="border-top:1px solid rgba(148,163,184,0.18);padding-top:10px;">' +
               '<input id="p-sup-national-address" placeholder="العنوان الوطني للمورد" value="' + esc(sup.nationalAddress || '') + '" style="min-width:220px;" />' +
               '<input id="p-sup-tax" placeholder="الرقم الضريبي" value="' + esc(sup.taxNumber || '') + '" />' +
               '<input id="p-sup-iban" placeholder="الآيبان (IBAN)" value="' + esc(sup.iban || '') + '" dir="ltr" />' +
               '<button class="btn btn-primary" onclick="portalActions.saveProfile()">💾 حفظ البيانات والعنوان الوطني</button>' +
+            '</div>' +
+            '<div class="form-grid">' +
               '<input id="p-sup-new-pass" type="password" placeholder="كلمة مرور جديدة" />' +
               '<button class="btn btn-outline" onclick="portalActions.changeOwnPassword()">🔑 تغيير كلمة السر</button>' +
             '</div>' +
-            '' +
-            '</div>' +
+          '</div>' +
+
+          '<div class="portal-card">' +
+            '<h3 style="margin-top:0;">منتجات وقطع غيار المورد (' + sup.items.length + ')</h3>' +
             '<div class="form-grid">' +
               '<input id="p-code" placeholder="كود القطعة" />' +
               '<input id="p-name" placeholder="اسم القطعة" />' +
@@ -381,8 +673,9 @@
               '<tbody>' + (sup.items.map(i => '<tr><td>' + esc(i.code||'') + '</td><td>' + esc(i.name) + '</td><td>' + fmt(i.price) + '</td><td>' + (i.stock||0) + '</td><td><button class="btn btn-danger" onclick="portalActions.delItem(\'' + esc(i.id) + '\')">حذف</button></td></tr>').join('') || '<tr><td colspan="5" class="muted">لا توجد منتجات</td></tr>') + '</tbody>' +
             '</table>' +
           '</div>' +
+
           '<div class="portal-card">' +
-            '<h3>طلبات عروض الأسعار الواردة (' + quotes.length + ')</h3>' +
+            '<h3 style="margin-top:0;">طلبات عروض الأسعار الواردة (' + quotes.length + ')</h3>' +
             (quotes.map(q =>
               '<div class="portal-card" style="background:#0f172a;">' +
                 '<div class="row-flex"><strong>' + esc(q.id) + ' — ' + esc(q.hotelProfile?.hotelName || '') + '</strong><span class="badge">' + esc(stLabel(q.status)) + '</span></div>' +
@@ -399,8 +692,9 @@
               '</div>'
             ).join('') || '<div class="muted">لا توجد طلبات واردة</div>') +
           '</div>' +
+
           '<div class="portal-card">' +
-            '<h3>طلبات القطع غير المدرجة (' + customs.length + ')</h3>' +
+            '<h3 style="margin-top:0;">طلبات القطع غير المدرجة (' + customs.length + ')</h3>' +
             (customs.map(r =>
               '<div class="portal-card" style="background:#0f172a;">' +
                 '<div class="row-flex"><strong>' + esc(r.id) + ' — ' + esc(r.partName) + ' (' + esc(r.partNumber) + ') × ' + (r.qty||1) + '</strong><span class="badge">' + esc(stLabel(r.status)) + '</span></div>' +
@@ -415,13 +709,17 @@
             ).join('') || '<div class="muted">لا توجد طلبات قطع غير مدرجة</div>') +
           '</div>';
       }
+
       render();
+
       window.addEventListener('storage', function (e) {
         if (!e || e.key === STORAGE_KEY) {
+          if (!ensureStillAuthorized()) return;
           location.reload();
         }
       });
       window.addEventListener('focus', function () {
+        if (!ensureStillAuthorized()) return;
         const fresh = loadState();
         if (!fresh) return;
         const freshQuotes = (fresh.supplierQuotes || []).filter(q => String(q.supplierId || '').toLowerCase() === String(sup.id || '').toLowerCase());

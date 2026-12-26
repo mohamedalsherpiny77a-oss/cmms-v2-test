@@ -1162,18 +1162,23 @@
       if (isTech) {
         el.classList.add('hidden');
         el.style.setProperty('display', 'none', 'important');
+      } else if (id === 'btn-quotes-header' || id === 'btn-open-supplier-market') {
+        el.classList.remove('hidden');
+        el.style.removeProperty('display');
       } else if (id !== 'supplier-portal-view') {
         el.style.removeProperty('display');
       }
     });
-    document.querySelectorAll('[data-supply-only],[href*="supplier-portal"],[onclick*="AlwateenSupply"]').forEach(function(el){
-      if (el.id === 'btn-quotes-header') return;
+    document.querySelectorAll('[data-supply-only],[href*="supplier-portal"]').forEach(function(el){
       if (isTech) {
         el.style.setProperty('display', 'none', 'important');
       } else {
         el.style.removeProperty('display');
       }
     });
+    if (!isTech && window.AlwateenSupply && typeof window.AlwateenSupply.updateQuotesHeaderBadge === 'function') {
+      try { window.AlwateenSupply.updateQuotesHeaderBadge(); } catch (_) {}
+    }
   }
   window.addEventListener('DOMContentLoaded', hideSupplyForTechnician);
   setInterval(hideSupplyForTechnician, 600);

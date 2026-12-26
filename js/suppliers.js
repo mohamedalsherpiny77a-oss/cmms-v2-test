@@ -16,6 +16,8 @@
           phone: '+966500000000',
           username: 'supplier1',
           passwordHash: '',
+          nationalAddress: '',
+          authVersion: 1,
           active: true,
           notes: 'مورد افتراضي - يُرجى تحديث البيانات والآيبان',
           items: [
@@ -49,7 +51,29 @@
   function getCurrentSupplier(state) {
     const sess = getActiveSupplierSession();
     if (!sess || !sess.supplierId) return null;
-    return (state.suppliers || []).find(s => s.id === sess.supplierId) || null;
+    const sup = (state.suppliers || []).find(s => String(s.id || '').toLowerCase() === String(sess.supplierId || '').toLowerCase()) || null;
+    if (!sup || sup.active === false) {
+      setActiveSupplierSession(null);
+      return null;
+    }
+    if (!sess.viaAdminLink && !sess.viaQuery) {
+      const curUser = String(sup.username || '').trim().toLowerCase();
+      const curHash = String(sup.passwordHash || '');
+      const curVer = Number(sup.authVersion || 1);
+      if (sess.username !== undefined && String(sess.username || '').trim().toLowerCase() !== curUser) {
+        setActiveSupplierSession(null);
+        return null;
+      }
+      if (sess.passwordHash !== undefined && String(sess.passwordHash || '') !== curHash) {
+        setActiveSupplierSession(null);
+        return null;
+      }
+      if (sess.authVersion !== undefined && Number(sess.authVersion || 1) !== curVer) {
+        setActiveSupplierSession(null);
+        return null;
+      }
+    }
+    return sup;
   }
 
   function getRoleSafe() {
@@ -124,26 +148,150 @@
     ensureSupplyState(state);
     const r = (state.customPartRequests || []).find(x => x.id === reqId);
     if (!r) return;
-    const w = window.open('', '_blank', 'width=820,height=700');
+    const sup = (state.suppliers || []).find(s => String(s.id || '').toLowerCase() === String(r.supplierId || '').toLowerCase()) || {};
+    const supName = sup.companyName || r.supplierName || '';
+    const supTax = sup.taxNumber || '';
+    const supIban = sup.iban || '';
+    const supNatAddr = sup.nationalAddress || sup.address || 'Makkah / Jeddah, Saudi Arabia';
+    const supCr = sup.crNumber || '';
+    const supLogo = sup.logo || '';
+    const hProf = (state.hotelProfiles && state.hotelProfiles[r.hotelId]) || {};
+    const hotelName = r.hotelName || hProf.hotelName || '';
+    const hotelAddr = hProf.nationalAddress || '';
+    const hotelTax = hProf.taxNumber || '';
+    const createdDate = r.createdAt ? new Date(r.createdAt) : new Date();
+    const expDate = new Date(createdDate.getTime() + 15 * 24 * 60 * 60 * 1000);
+    const fmtDate = (d) => (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear();
+    const qty = Number(r.qty) || 1;
+    const unitPrice = Number(r.quotedPrice) || 0;
+    const exclVat = unitPrice * qty;
+    const vat = exclVat * VAT_RATE;
+    const inclVat = exclVat + vat;
+    const imgHtml = r.partImage ? `<img src="${escapeH(r.partImage)}" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:4px;border:1px solid #e2e8f0;">` : '—';
+    const w = window.open('', '_blank', 'width=900,height=780');
     if (!w) return;
-    const total = r.quotedTotalWithVat || ((Number(r.quotedPrice) || 0) * (Number(r.qty) || 1) * (1 + VAT_RATE));
     w.document.write(`
-      <html dir="rtl" lang="ar"><head><title>طلب قطعة غير مدرجة ${escapeH(r.id)}</title>
-      <style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:right}.box{border:1px solid #ddd;padding:12px;border-radius:8px;margin-bottom:12px}img{max-width:180px;max-height:180px;border:1px solid #ccc;border-radius:6px;margin-left:8px}</style>
-      </head><body>
-        <h2>طلب قطعة غيار غير مدرجة — ${escapeH(r.id)}</h2>
-        <div class="box">
-          <div><strong>الفندق:</strong> ${escapeH(r.hotelName || '')}</div>
-          <div><strong>المورد:</strong> ${escapeH(r.supplierName || '')}</div>
-          <div><strong>الحالة:</strong> ${escapeH(statusLabel(r.status))}</div>
+      <!doctype html>
+      <html lang="ar">
+      <head>
+        <meta charset="utf-8">
+        <title>عرض سعر قطعة غير مدرجة / Custom Part Quotation ${escapeH(r.id)}</title>
+        <style>
+          body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;margin:0;padding:24px 28px;color:#1e293b;background:#fff;font-size:12px;}
+          .top-header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #cbd5e1;padding-bottom:14px;margin-bottom:16px;gap:12px;}
+          .co-box{width:34%;line-height:1.5;font-size:11px;color:#334155;}
+          .co-box.right{text-align:right;direction:rtl;}
+          .co-box.left{text-align:left;direction:ltr;}
+          .logo-box{width:32%;display:flex;justify-content:center;align-items:center;}
+          .logo-box img{max-height:74px;max-width:160px;object-fit:contain;border-radius:6px;}
+          .logo-placeholder{border:1px dashed #94a3b8;padding:12px 18px;border-radius:8px;font-weight:800;color:#475569;text-align:center;font-size:13px;}
+          .cust-row{display:flex;justify-content:space-between;margin-bottom:16px;gap:16px;font-size:11.5px;line-height:1.6;}
+          .cust-col{width:48%;}
+          .cust-col.right{text-align:right;direction:rtl;}
+          .cust-col.left{text-align:left;direction:ltr;}
+          .q-title-bar{display:flex;justify-content:space-between;align-items:center;color:#475569;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;}
+          .q-title-bar h2{margin:0;font-size:20px;font-weight:700;color:#334155;}
+          .meta-row{display:flex;justify-content:space-between;font-size:11px;margin-bottom:12px;line-height:1.8;}
+          .meta-left{direction:ltr;text-align:left;width:45%;}
+          .meta-right{direction:rtl;text-align:right;width:45%;}
+          .meta-center{text-align:center;width:20%;font-weight:600;color:#1e293b;}
+          table.qt{width:100%;border-collapse:collapse;margin-top:8px;font-size:11px;}
+          table.qt th{border:1px solid #94a3b8;background:#f8fafc;color:#1e293b;padding:7px 6px;text-align:center;font-weight:700;}
+          table.qt td{border:1px solid #cbd5e1;padding:7px 6px;vertical-align:middle;}
+          .totals-wrap{display:flex;justify-content:flex-end;margin-top:16px;}
+          .totals-box{width:320px;border-collapse:collapse;font-size:12px;}
+          .totals-box td{padding:6px 10px;border-bottom:1px solid #e2e8f0;}
+          .totals-box tr.grand td{font-weight:900;font-size:13.5px;border-top:2px solid #334155;border-bottom:2px solid #334155;background:#f8fafc;}
+          .extra-imgs{margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;}
+          .extra-imgs img{max-width:180px;max-height:160px;border:1px solid #cbd5e1;border-radius:6px;object-fit:contain;}
+          .terms{margin-top:22px;padding-top:12px;border-top:1px solid #cbd5e1;font-size:10.5px;line-height:1.65;color:#475569;direction:ltr;text-align:left;}
+          .terms h4{margin:0 0 6px;font-size:12px;color:#334155;}
+          @media print { body{padding:10px 14px;} }
+        </style>
+      </head>
+      <body>
+        <div class="top-header">
+          <div class="co-box left">
+            <div style="font-weight:800;font-size:12px;color:#0f172a;">${escapeH(supName)}</div>
+            <div>${escapeH(supNatAddr)}</div>
+            ${supCr ? `<div>CR No: ${escapeH(supCr)}</div>` : ''}
+            <div>VAT ID: ${escapeH(supTax || '—')}</div>
+            ${supIban ? `<div>IBAN: ${escapeH(supIban)}</div>` : ''}
+          </div>
+          <div class="logo-box">
+            ${supLogo ? `<img src="${escapeH(supLogo)}" alt="Logo">` : `<div class="logo-placeholder">${escapeH(supName || 'LOGO')}</div>`}
+          </div>
+          <div class="co-box right">
+            <div style="font-weight:800;font-size:12px;color:#0f172a;">${escapeH(supName)}</div>
+            <div>${escapeH(supNatAddr)}</div>
+            ${supCr ? `<div>السجل التجاري: ${escapeH(supCr)}</div>` : ''}
+            <div>الرقم الضريبي: ${escapeH(supTax || '—')}</div>
+            ${supIban ? `<div>الآيبان: <span dir="ltr">${escapeH(supIban)}</span></div>` : ''}
+          </div>
         </div>
-        <table><thead><tr><th>القطعة</th><th>الكود</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي (15% VAT)</th></tr></thead>
-        <tbody><tr><td>${escapeH(r.partName)}</td><td>${escapeH(r.partNumber)}</td><td>${Number(r.qty) || 1}</td><td>${fmtMoney(r.quotedPrice)}</td><td>${fmtMoney(total)}</td></tr></tbody></table>
-        <div style="margin-top:14px;">
-          ${r.partImage ? `<img src="${r.partImage}" alt="صورة القطعة">` : ''}
-          ${r.nameplateImage ? `<img src="${r.nameplateImage}" alt="بيانات المعدة">` : ''}
+        <div class="cust-row">
+          <div class="cust-col left">
+            <div><strong>Customer:</strong> ${escapeH(hotelName)}</div>
+            <div><strong>Address:</strong> ${escapeH(hotelAddr)}</div>
+            <div><strong>VAT Number:</strong> ${escapeH(hotelTax)}</div>
+          </div>
+          <div class="cust-col right">
+            <div><strong>العميل:</strong> ${escapeH(hotelName)}</div>
+            <div><strong>العنوان:</strong> ${escapeH(hotelAddr)}</div>
+            <div><strong>الرقم الضريبي:</strong> ${escapeH(hotelTax)}</div>
+          </div>
         </div>
-        <script>window.print();</script>
+        <div class="q-title-bar">
+          <h2>Custom Part RFQ</h2>
+          <h2>${escapeH(r.id)}</h2>
+          <h2>طلب قطعة غير مدرجة</h2>
+        </div>
+        <div class="meta-row">
+          <div class="meta-left"><div><strong>Order Date:</strong></div><div><strong>Expiration:</strong></div><div><strong>Status:</strong></div></div>
+          <div class="meta-center"><div>${fmtDate(createdDate)}</div><div>${fmtDate(expDate)}</div><div>${escapeH(statusLabel(r.status))}</div></div>
+          <div class="meta-right"><div><strong>تاريخ الطلب:</strong></div><div><strong>تاريخ الانتهاء:</strong></div><div><strong>الحالة:</strong></div></div>
+        </div>
+        <div style="text-align:right;font-size:11px;font-weight:700;margin-bottom:4px;direction:rtl;">العملة / Currency: SAR</div>
+        <table class="qt">
+          <thead>
+            <tr>
+              <th>TOTAL INCL. VAT<br>الإجمالي شامل الضريبة</th>
+              <th>VAT<br>ضريبة القيمة المضافة</th>
+              <th>TOTAL EXCL. VAT<br>الإجمالي قبل الضريبة</th>
+              <th>UNIT PRICE<br>سعر الوحدة</th>
+              <th>QTY<br>الكمية</th>
+              <th>IMAGE<br>الصورة</th>
+              <th>DESCRIPTION<br>الوصف</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align:right;font-weight:600;">${fmtMoney(inclVat)}</td>
+              <td style="text-align:right;">${fmtMoney(vat)}</td>
+              <td style="text-align:right;">${fmtMoney(exclVat)}</td>
+              <td style="text-align:right;">${fmtMoney(unitPrice)}</td>
+              <td style="text-align:center;">${qty}<br><span style="font-size:10px;color:#64748b;">PCS</span></td>
+              <td style="text-align:center;">${imgHtml}</td>
+              <td style="text-align:right;"><strong>${escapeH(r.partName || '')}</strong>${r.partNumber ? `<div style="font-size:10px;color:#64748b;">Code: ${escapeH(r.partNumber)}</div>` : ''}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="totals-wrap">
+          <table class="totals-box">
+            <tr><td><strong>Untaxed Amount</strong><br><span style="font-size:10.5px;color:#475569;">المبلغ قبل الضريبة</span></td><td style="text-align:right;">${fmtMoney(exclVat)} SAR</td></tr>
+            <tr><td><strong>VAT Taxes (15%)</strong><br><span style="font-size:10.5px;color:#475569;">ضريبة القيمة المضافة</span></td><td style="text-align:right;">${fmtMoney(vat)} SAR</td></tr>
+            <tr class="grand"><td>Total<br><span style="font-size:11px;">الإجمالي</span></td><td style="text-align:right;">${fmtMoney(inclVat)} SAR</td></tr>
+          </table>
+        </div>
+        ${(r.partImage || r.nameplateImage) ? `<div class="extra-imgs">${r.partImage ? `<img src="${escapeH(r.partImage)}" alt="صورة القطعة">` : ''}${r.nameplateImage ? `<img src="${escapeH(r.nameplateImage)}" alt="بيانات المعدة">` : ''}</div>` : ''}
+        <div class="terms">
+          <h4>Terms &amp; Conditions / الشروط والأحكام</h4>
+          <div><strong>1- Validity of Quotation:</strong> This quotation is valid for (15) days from the date of issuance, unless otherwise stated in writing.</div>
+          <div><strong>2- Order Confirmation:</strong> This quotation shall not be considered binding unless written approval is received from the client or an official purchase order is issued.</div>
+          <div><strong>3- Payment Terms:</strong> Credit / Transfer to supplier IBAN.</div>
+          <div><strong>4- Delivery Time:</strong> EX-Work / As agreed.</div>
+        </div>
+        <script>window.onload=function(){window.print();};<\/script>
       </body></html>
     `);
     w.document.close();
@@ -153,8 +301,11 @@
     const map = {
       pending_supplier: 'بانتظار مراجعة المورد',
       pending_hotel_approval: 'بانتظار اعتماد الفندق',
+      pending_hotel: 'بانتظار اعتماد الفندق',
       approved_for_execution: 'معتمد - قيد التنفيذ من المورد',
-      executed: 'تم التنفيذ',
+      deferred: 'مؤجل للمراجعة',
+      executed: 'تم التوريد والتنفيذ',
+      closed: 'مغلق بعد التوريد',
       rejected: 'مرفوض',
       pending: 'بانتظار المورد',
       quoted: 'بانتظار اعتماد الفندق'
@@ -216,10 +367,14 @@
         }
       }
     } catch (_) {}
-    try { updateQuotesHeaderBadge(); } catch (_) {}
+    try { if (window.AlwateenSupply && typeof window.AlwateenSupply.updateQuotesHeaderBadge === 'function') window.AlwateenSupply.updateQuotesHeaderBadge(); } catch (_) {}
   }
 
-  function compressImageFile(file) {
+  function compressImageFile(file, opts) {
+    const options = opts || {};
+    const maxDim = Number(options.maxDim) || 1000;
+    const maxBytes = Number(options.maxBytes) || MAX_IMG_BYTES;
+    const isLogo = Boolean(options.isLogo);
     return new Promise((resolve) => {
       if (!file) return resolve('');
       const reader = new FileReader();
@@ -229,7 +384,6 @@
           const canvas = document.createElement('canvas');
           let w = img.width;
           let h = img.height;
-          const maxDim = 1000;
           if (w > maxDim || h > maxDim) {
             if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
             else { w = Math.round((w * maxDim) / h); h = maxDim; }
@@ -237,11 +391,15 @@
           canvas.width = w;
           canvas.height = h;
           const ctx = canvas.getContext('2d');
+          if (isLogo) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+          }
           ctx.drawImage(img, 0, 0, w, h);
-          let quality = 0.78;
+          let quality = isLogo ? 0.85 : 0.78;
           let out = canvas.toDataURL('image/jpeg', quality);
-          while (out.length > MAX_IMG_BYTES * 1.37 && quality > 0.25) {
-            quality -= 0.1;
+          while (out.length > maxBytes * 1.37 && quality > 0.25) {
+            quality -= 0.08;
             out = canvas.toDataURL('image/jpeg', quality);
           }
           resolve(out);
@@ -376,7 +534,7 @@
 
 
   function bindModalBackdropClose() {
-    ['modal-supplier-market', 'modal-quote-cart', 'modal-custom-part', 'modal-quotes-tracker'].forEach(id => {
+    ['modal-supplier-market', 'modal-quote-cart', 'modal-custom-part', 'modal-quotes-tracker', 'modal-quote-detail', 'modal-logo-preview'].forEach(id => {
       const el = document.getElementById(id);
       if (el && !el.dataset.backdropBound) {
         el.dataset.backdropBound = '1';
@@ -658,6 +816,7 @@
           taxNumber: g.supplier.taxNumber || '',
           iban: g.supplier.iban || '',
           address: g.supplier.address || '',
+          nationalAddress: g.supplier.nationalAddress || '',
           crNumber: g.supplier.crNumber || '',
           logo: g.supplier.logo || ''
         },
@@ -675,7 +834,7 @@
     });
 
     state.supplierCart = [];
-    try { updateQuotesHeaderBadge(); } catch (_) {}
+    try { if (window.AlwateenSupply && typeof window.AlwateenSupply.updateQuotesHeaderBadge === 'function') window.AlwateenSupply.updateQuotesHeaderBadge(); } catch (_) {}
     persistSupplyState();
     refreshAllSupplyViews();
     closeModalEl('modal-quote-cart');
@@ -720,7 +879,7 @@
     ensureSupplyState(state);
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
-    const noteEl = document.getElementById('hotel-quote-note-' + quoteId) || document.getElementById('trk-note-' + quoteId);
+    const noteEl = document.getElementById('qmodal-note-' + quoteId) || document.getElementById('trk-note-' + quoteId) || document.getElementById('hotel-quote-note-' + quoteId);
     if (noteEl) q.hotelNotes = noteEl.value.trim();
     q.status = 'approved_for_execution';
     q.hotelApprovedAt = new Date().toISOString();
@@ -761,9 +920,13 @@
     ensureSupplyState(state);
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
+    const noteEl = document.getElementById('qmodal-note-' + quoteId) || document.getElementById('trk-note-' + quoteId) || document.getElementById('hotel-quote-note-' + quoteId);
+    if (noteEl && noteEl.value.trim()) q.hotelNotes = noteEl.value.trim();
     q.status = 'rejected';
+    q.rejectedAt = new Date().toISOString();
     persistSupplyState(q);
     refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم رفض عرض السعر');
   }
 
   // طلب قطع غيار غير مدرجة من مورد محدد
@@ -909,11 +1072,12 @@
     ensureSupplyState(state);
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
-    const sup = (state.suppliers || []).find(s => s.id === q.supplierId) || q.supplierSnapshot || {};
+    const sup = (state.suppliers || []).find(s => String(s.id || '').toLowerCase() === String(q.supplierId || '').toLowerCase()) || q.supplierSnapshot || {};
     const supName = sup.companyName || q.supplierSnapshot?.companyName || '';
     const supTax = sup.taxNumber || q.supplierSnapshot?.taxNumber || '';
     const supIban = sup.iban || q.supplierSnapshot?.iban || '';
-    const supAddr = sup.address || q.supplierSnapshot?.address || 'Makkah / Jeddah, Saudi Arabia';
+    const supNatAddr = sup.nationalAddress || q.supplierSnapshot?.nationalAddress || '';
+    const supAddr = supNatAddr || sup.address || q.supplierSnapshot?.address || 'Makkah / Jeddah, Saudi Arabia';
     const supCr = sup.crNumber || q.supplierSnapshot?.crNumber || '';
     const supLogo = sup.logo || q.supplierSnapshot?.logo || '';
     const hotelName = q.hotelProfile?.hotelName || '';
@@ -1111,13 +1275,20 @@
       return;
     }
 
+    const loginView = document.getElementById('view-app-login');
+    const welcomeView = document.getElementById('view-welcome');
+    if ((loginView && !loginView.classList.contains('hidden')) || (welcomeView && !welcomeView.classList.contains('hidden'))) {
+      const existing = document.getElementById('alwateen-hotel-supply-panel');
+      if (existing) existing.remove();
+      return;
+    }
+
     const host =
       document.getElementById('hotel-workspace') ||
       document.getElementById('engineer-workspace') ||
-      document.getElementById('view-hotel-admin') ||
-      document.getElementById('view-responsible') ||
-      document.getElementById('view-engineer') ||
-      document.getElementById('view-hotel') ||
+      document.getElementById('view-sections') ||
+      document.getElementById('view-machine') ||
+      document.querySelector('main.container') ||
       document.getElementById('main-content');
 
     if (!host) return;
@@ -1212,16 +1383,24 @@
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;">
             <div>
               <div style="font-weight:900;font-size:1.02rem;">${escapeH(sup.companyName)} <span class="badge ${sup.active !== false ? 'badge-ok' : 'badge-warn'}">${sup.active !== false ? 'نشط' : 'موقوف'}</span></div>
-              <div style="font-size:0.8rem;color:var(--text-muted);">الرقم الضريبي: ${escapeH(sup.taxNumber || '—')} • الآيبان: <span dir="ltr">${escapeH(sup.iban || '—')}</span></div>
+              <div style="font-size:0.8rem;color:var(--text-muted);">الرقم الضريبي: ${escapeH(sup.taxNumber || '—')} • العنوان الوطني: ${escapeH(sup.nationalAddress || '—')} • الآيبان: <span dir="ltr">${escapeH(sup.iban || '—')}</span></div>
               <div style="margin-top:8px;padding:8px;background:rgba(15,23,42,0.6);border-radius:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <span style="font-size:0.78rem;font-weight:700;">🔑 بيانات الدخول:</span>
                 <input id="sup-edit-user-${escapeH(sup.id)}" type="text" value="${escapeH(sup.username || '')}" placeholder="اسم المستخدم" style="max-width:140px;font-size:0.8rem;">
                 <input id="sup-edit-pass-${escapeH(sup.id)}" type="text" value="${escapeH(sup.passwordPlain || '')}" placeholder="كلمة السر" style="max-width:140px;font-size:0.8rem;">
                 <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.updateSupplierCredentials('${escapeJs(sup.id)}')">حفظ الدخول</button>
               </div>
+              <div style="margin-top:6px;padding:8px;background:rgba(15,23,42,0.45);border-radius:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <span style="font-size:0.78rem;font-weight:700;">📍 العنوان الوطني والبيانات:</span>
+                <input id="sup-edit-na-${escapeH(sup.id)}" type="text" value="${escapeH(sup.nationalAddress || '')}" placeholder="العنوان الوطني للمورد" style="min-width:200px;font-size:0.8rem;">
+                <input id="sup-edit-tax-${escapeH(sup.id)}" type="text" value="${escapeH(sup.taxNumber || '')}" placeholder="الرقم الضريبي" style="max-width:145px;font-size:0.8rem;">
+                <input id="sup-edit-iban-${escapeH(sup.id)}" type="text" value="${escapeH(sup.iban || '')}" placeholder="الآيبان" dir="ltr" style="max-width:190px;font-size:0.8rem;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.updateSupplierProfile('${escapeJs(sup.id)}')">حفظ البيانات</button>
+              </div>
               <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 ${sup.logo ? `<img src="${escapeH(sup.logo)}" alt="Logo" style="height:36px;max-width:90px;object-fit:contain;border-radius:4px;border:1px solid var(--border);background:#fff;padding:2px;">` : '<span style="font-size:0.75rem;color:var(--text-muted);">لا يوجد لوجو</span>'}
-                <label class="btn btn-outline btn-sm" style="cursor:pointer;">🖼️ تغيير اللوجو <input type="file" accept="image/*" style="display:none;" onchange="window.AlwateenSupply.uploadSupplierLogo('${escapeJs(sup.id)}', this)"></label>
+                <label class="btn btn-outline btn-sm" style="cursor:pointer;">🖼️ تغيير اللوجو (ضغط ومعاينة) <input type="file" accept="image/*" style="display:none;" onchange="window.AlwateenSupply.uploadSupplierLogo('${escapeJs(sup.id)}', this)"></label>
+                ${sup.logo ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.removeSupplierLogo('${escapeJs(sup.id)}')">حذف اللوجو</button>` : ''}
               </div>
               <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openSupplierPortalById('${escapeJs(sup.id)}')">🔗 دخول صفحة المورد</button>
@@ -1283,6 +1462,7 @@
           <input id="sup-company-name" type="text" placeholder="اسم شركة المورد">
           <input id="sup-tax-number" type="text" placeholder="الرقم الضريبي (15 رقم)">
           <input id="sup-iban" type="text" placeholder="رقم الآيبان (SA...)">
+          <input id="sup-national-address" type="text" placeholder="العنوان الوطني للمورد">
           <input id="sup-username" type="text" placeholder="اسم مستخدم دخول المورد">
           <input id="sup-password" type="password" placeholder="كلمة مرور المورد">
           <button type="button" class="btn btn-primary" onclick="window.AlwateenSupply.addSupplier()">حفظ المورد</button>
@@ -1303,18 +1483,25 @@
     const companyName = (document.getElementById('sup-company-name')?.value || '').trim();
     const taxNumber = (document.getElementById('sup-tax-number')?.value || '').trim();
     const iban = (document.getElementById('sup-iban')?.value || '').trim();
+    const nationalAddress = (document.getElementById('sup-national-address')?.value || '').trim();
     const username = (document.getElementById('sup-username')?.value || '').trim();
     const password = (document.getElementById('sup-password')?.value || '').trim();
     if (!companyName || !username) {
       if (typeof showToast === 'function') showToast('يرجى إدخال اسم الشركة واسم المستخدم');
       return;
     }
+    const dup = (state.suppliers || []).some(s => String(s.username || '').trim().toLowerCase() === username.toLowerCase());
+    if (dup) {
+      if (typeof showToast === 'function') showToast('اسم المستخدم مستخدم لمورد آخر، اختر اسمًا مختلفًا');
+      return;
+    }
     const id = 'SUP-' + Date.now().toString(36).toUpperCase();
     const passwordHash = password ? await hashPassword(password) : '';
     state.suppliers.push({
-      id, companyName, taxNumber, iban, username,
+      id, companyName, taxNumber, iban, nationalAddress, username,
       passwordHash,
       passwordPlain: password,
+      authVersion: 1,
       active: true,
       items: []
     });
@@ -1382,7 +1569,7 @@
     if (!sup) return false;
     const ok = await verifyPassword(sup, p);
     if (!ok) return false;
-    setActiveSupplierSession({ supplierId: sup.id, loggedAt: Date.now() });
+    setActiveSupplierSession({ supplierId: sup.id, username: sup.username || '', passwordHash: sup.passwordHash || '', authVersion: Number(sup.authVersion || 1), loggedAt: Date.now() });
     refreshAllSupplyViews();
     return true;
   }
@@ -1593,52 +1780,127 @@
     openModalEl('modal-quotes-tracker');
   }
 
+  let _trackerFilter = 'ALL';
+  function setTrackerFilter(f) {
+    _trackerFilter = f || 'ALL';
+    renderQuotesTrackerBody();
+  }
+
   function renderQuotesTrackerBody() {
     const body = document.getElementById('quotes-tracker-body');
     if (!body || typeof state === 'undefined') return;
     ensureSupplyState(state);
     const stageLabel = (st) => ({
       pending_supplier: 'عند المورد (بانتظار التسعير/المراجعة)',
-      pending_hotel_approval: 'عند إدارة الفندق (بانتظار القبول/الرفض/التعديل)',
-      approved_for_execution: 'تم القبول — جاري الشحن والتوصيل',
-      executed: 'تم التوريد',
+      pending_hotel_approval: 'عند إدارة الفندق (بانتظار القبول/الرفض/التأجيل)',
+      pending_hotel: 'عند إدارة الفندق (بانتظار القبول/الرفض/التأجيل)',
+      quoted: 'عند إدارة الفندق (بانتظار القبول/الرفض/التأجيل)',
+      approved_for_execution: 'مقبول — جاري الشحن والتوصيل',
+      deferred: 'مؤجل للمراجعة',
+      executed: 'تم التوريد والتنفيذ',
       closed: 'مغلق بعد التوريد',
       rejected: 'مرفوض'
     })[st] || statusLabel(st);
 
     const canDecide = isHotelOrEngineerRole() || isAdminRole();
-    const hKey = String(getActiveHotelId() || '').trim().toLowerCase();
-    const visibleQuotes = (state.supplierQuotes || []).filter(q => {
+    const hKey = String(getHotelKey() || '').trim().toLowerCase();
+    const allHotelQuotes = (state.supplierQuotes || []).filter(q => {
       if (isAdminRole()) return true;
       const qHotel = String(q.hotelId || '').trim().toLowerCase();
-      return qHotel && hKey && qHotel === hKey;
+      return !qHotel || (hKey && qHotel === hKey);
     });
-    const rows = visibleQuotes.map(q => `
+    const allHotelCustom = (state.customPartRequests || []).filter(r => {
+      if (isAdminRole()) return true;
+      const rHotel = String(r.hotelId || '').trim().toLowerCase();
+      return !rHotel || (hKey && rHotel === hKey);
+    });
+
+    const matchesFilter = (st) => {
+      if (_trackerFilter === 'ALL') return true;
+      if (_trackerFilter === 'PENDING') return st === 'pending_hotel_approval' || st === 'quoted' || st === 'pending_hotel';
+      if (_trackerFilter === 'SUPPLIER') return st === 'pending_supplier' || st === 'pending';
+      if (_trackerFilter === 'APPROVED') return st === 'approved_for_execution';
+      if (_trackerFilter === 'DEFERRED') return st === 'deferred';
+      if (_trackerFilter === 'REJECTED') return st === 'rejected';
+      if (_trackerFilter === 'DONE') return st === 'executed' || st === 'closed';
+      return true;
+    };
+
+    const visibleQuotes = allHotelQuotes.filter(q => matchesFilter(q.status));
+    const visibleCustom = allHotelCustom.filter(r => matchesFilter(r.status));
+    const countOf = (f) => {
+      const prev = _trackerFilter;
+      _trackerFilter = f;
+      const c = allHotelQuotes.filter(q => matchesFilter(q.status)).length;
+      _trackerFilter = prev;
+      return c;
+    };
+
+    const filterBtns = [
+      ['ALL', 'الكل (' + allHotelQuotes.length + ')'],
+      ['PENDING', 'بانتظار التقييم (' + countOf('PENDING') + ')'],
+      ['SUPPLIER', 'عند المورد (' + countOf('SUPPLIER') + ')'],
+      ['APPROVED', 'مقبولة (' + countOf('APPROVED') + ')'],
+      ['DEFERRED', 'مؤجلة (' + countOf('DEFERRED') + ')'],
+      ['REJECTED', 'مرفوضة (' + countOf('REJECTED') + ')'],
+      ['DONE', 'سابقة/مغلقة (' + countOf('DONE') + ')']
+    ].map(([k, lbl]) => `<button type="button" class="btn ${_trackerFilter === k ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="window.AlwateenSupply.setTrackerFilter('${k}')">${lbl}</button>`).join('');
+
+    const rows = visibleQuotes.map(q => {
+      const isPendingDecision = q.status === 'pending_hotel_approval' || q.status === 'quoted' || q.status === 'pending_hotel' || q.status === 'deferred';
+      return `
       <tr>
         <td><strong>${escapeH(q.id)}</strong></td>
-        <td>${escapeH(q.hotelProfile?.hotelName || '')}</td>
-        <td>${escapeH(q.supplierSnapshot?.companyName || '')}</td>
+        <td>${escapeH(q.hotelProfile?.hotelName || q.hotelId || '—')}</td>
+        <td>${escapeH(q.supplierSnapshot?.companyName || '—')}</td>
         <td>${fmtMoney(q.totalWithVat)}</td>
         <td><span class="badge badge-info">${escapeH(stageLabel(q.status))}</span></td>
-        <td style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${canDecide && (q.status === 'pending_hotel_approval' || q.status === 'quoted' || q.status === 'pending_hotel') ? `
-            <input id="trk-note-${escapeH(q.id)}" type="text" placeholder="ملاحظة تعديل/قبول" style="max-width:140px;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">قبول</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.requestQuoteRevision('${escapeJs(q.id)}')">تعديل</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">رفض</button>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openQuoteDetailModal('${escapeJs(q.id)}')">📄 عرض / تقييم</button>
+          ${canDecide && isPendingDecision ? `
+            <input id="trk-note-${escapeH(q.id)}" type="text" value="${escapeH(q.hotelNotes || '')}" placeholder="ملاحظة" style="max-width:120px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">✅ قبول</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">⏸️ تأجيل</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.requestQuoteRevision('${escapeJs(q.id)}')">✏️ تعديل</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">❌ رفض</button>
           ` : ''}
           <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة</button>
+        </td>
+      </tr>
+    `;
+    }).join('');
+
+    const customRows = visibleCustom.map(r => `
+      <tr>
+        <td><strong>${escapeH(r.id)}</strong></td>
+        <td>${escapeH(r.partName || '')} <span style="font-size:0.78rem;color:var(--text-muted);">(${escapeH(r.partNumber || '')})</span></td>
+        <td>${escapeH(r.supplierName || '—')}</td>
+        <td>${r.quotedPrice ? fmtMoney(r.quotedTotalWithVat || (Number(r.quotedPrice) * (Number(r.qty) || 1) * (1 + VAT_RATE))) : 'بانتظار التسعير'}</td>
+        <td><span class="badge badge-info">${escapeH(stageLabel(r.status))}</span></td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${canDecide && r.status === 'pending_hotel_approval' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">✅ قبول</button>` : ''}
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printCustomPartRequest('${escapeJs(r.id)}')">🖨️ طباعة</button>
         </td>
       </tr>
     `).join('');
 
     body.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">${filterBtns}</div>
       <div style="overflow-x:auto;">
         <table class="quote-table">
           <thead><tr><th>الرقم</th><th>الفندق</th><th>المورد</th><th>الإجمالي (15% VAT)</th><th>الحالة الحالية</th><th>إجراءات</th></tr></thead>
-          <tbody>${rows || '<tr><td colspan="6" style="color:var(--text-muted);">لا توجد عروض أسعار بعد.</td></tr>'}</tbody>
+          <tbody>${rows || '<tr><td colspan="6" style="color:var(--text-muted);">لا توجد عروض أسعار ضمن هذا التصنيف.</td></tr>'}</tbody>
         </table>
       </div>
+      ${allHotelCustom.length ? `
+        <h4 style="margin:16px 0 8px;font-weight:800;">🧩 طلبات القطع غير المدرجة (${visibleCustom.length})</h4>
+        <div style="overflow-x:auto;">
+          <table class="quote-table">
+            <thead><tr><th>الرقم</th><th>القطعة</th><th>المورد</th><th>الإجمالي (15% VAT)</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <tbody>${customRows || '<tr><td colspan="6" style="color:var(--text-muted);">لا توجد طلبات قطع ضمن هذا التصنيف.</td></tr>'}</tbody>
+          </table>
+        </div>
+      ` : ''}
     `;
   }
 
@@ -1663,11 +1925,137 @@
     if (!sup) return;
     const u = (document.getElementById('sup-edit-user-' + supId)?.value || '').trim();
     const p = (document.getElementById('sup-edit-pass-' + supId)?.value || '').trim();
-    if (u) sup.username = u;
-    if (p) { sup.passwordHash = await hashPassword(p); sup.passwordPlain = p; }
+    if (!u) {
+      if (typeof showToast === 'function') showToast('اسم المستخدم لا يمكن أن يكون فارغًا');
+      return;
+    }
+    const dup = (state.suppliers || []).some(s => s.id !== supId && String(s.username || '').trim().toLowerCase() === u.toLowerCase());
+    if (dup) {
+      if (typeof showToast === 'function') showToast('اسم المستخدم مستخدم لمورد آخر');
+      return;
+    }
+    const changedUser = u !== String(sup.username || '').trim();
+    const changedPass = Boolean(p) && p !== String(sup.passwordPlain || '');
+    sup.username = u;
+    if (p) {
+      sup.passwordHash = await hashPassword(p);
+      sup.passwordPlain = p;
+    }
+    if (changedUser || changedPass || !sup.authVersion) {
+      sup.authVersion = (Number(sup.authVersion) || 1) + 1;
+      sup.credentialsUpdatedAt = new Date().toISOString();
+    }
     persistSupplyState();
     renderAdminSuppliersTab();
-    if (typeof showToast === 'function') showToast('تم تحديث بيانات دخول المورد');
+    if (typeof showToast === 'function') showToast('تم تحديث بيانات دخول المورد وإلغاء الجلسات القديمة');
+  }
+
+  function updateSupplierProfile(supId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const sup = (state.suppliers || []).find(s => s.id === supId);
+    if (!sup) return;
+    const na = (document.getElementById('sup-edit-na-' + supId)?.value || '').trim();
+    const tax = (document.getElementById('sup-edit-tax-' + supId)?.value || '').trim();
+    const iban = (document.getElementById('sup-edit-iban-' + supId)?.value || '').trim();
+    sup.nationalAddress = na;
+    sup.taxNumber = tax;
+    sup.iban = iban;
+    persistSupplyState();
+    refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم حفظ بيانات المورد والعنوان الوطني بنجاح');
+  }
+
+  let _pendingLogo = null;
+  async function uploadSupplierLogo(supId, inputEl) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const sup = (state.suppliers || []).find(s => s.id === supId);
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!sup || !file) return;
+    const origKB = (file.size / 1024).toFixed(1);
+    const compressed = await compressImageFile(file, { maxDim: 500, maxBytes: 110 * 1024, isLogo: true });
+    if (!compressed) {
+      if (typeof showToast === 'function') showToast('تعذر قراءة ملف الصورة');
+      return;
+    }
+    const compKB = (((compressed.length * 3) / 4) / 1024).toFixed(1);
+    _pendingLogo = { supId, dataUrl: compressed };
+    inputEl.value = '';
+
+    let m = document.getElementById('modal-logo-preview');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'modal-logo-preview';
+      m.className = 'modal hidden';
+      m.innerHTML = `
+        <div class="card" style="width:min(460px,100%);padding:20px;background:#0f172a;color:#f8fafc;border-radius:14px;border:1px solid #334155;text-align:center;">
+          <h3 style="margin:0 0 12px;font-weight:900;">🖼️ معاينة اللوجو بعد الضغط</h3>
+          <div id="logo-preview-body"></div>
+          <div style="display:flex;justify-content:center;gap:10px;margin-top:16px;">
+            <button type="button" class="btn btn-primary" onclick="window.AlwateenSupply.confirmPendingLogo()">✅ اعتماد وحفظ اللوجو</button>
+            <button type="button" class="btn btn-outline" onclick="window.AlwateenSupply.closeModalEl('modal-logo-preview')">✕ إلغاء</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(m);
+    }
+    const body = document.getElementById('logo-preview-body');
+    if (body) {
+      body.innerHTML = `
+        <div style="background:#fff;padding:12px;border-radius:10px;display:inline-block;margin-bottom:10px;">
+          <img src="${compressed}" alt="Preview" style="max-height:140px;max-width:280px;object-fit:contain;">
+        </div>
+        <div style="font-size:0.85rem;color:#94a3b8;">المورد: <strong style="color:#f8fafc;">${escapeH(sup.companyName)}</strong></div>
+        <div style="font-size:0.85rem;color:#34d399;margin-top:4px;">الحجم الأصلي: ${origKB} KB ← بعد الضغط: <strong>${compKB} KB</strong></div>
+      `;
+    }
+    bindModalBackdropClose();
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10060;display:flex;align-items:center;justify-content:center;padding:16px;';
+    openModalEl('modal-logo-preview');
+  }
+
+  function confirmPendingLogo() {
+    if (!_pendingLogo || typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const sup = (state.suppliers || []).find(s => s.id === _pendingLogo.supId);
+    if (sup) {
+      sup.logo = _pendingLogo.dataUrl;
+      persistSupplyState();
+      refreshAllSupplyViews();
+      if (typeof showToast === 'function') showToast('تم حفظ شعار المورد المضغوط بنجاح');
+    }
+    _pendingLogo = null;
+    closeModalEl('modal-logo-preview');
+  }
+
+  function removeSupplierLogo(supId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const sup = (state.suppliers || []).find(s => s.id === supId);
+    if (!sup) return;
+    if (typeof confirm === 'function' && !confirm('هل تريد حذف شعار المورد؟')) return;
+    sup.logo = '';
+    persistSupplyState();
+    refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم حذف شعار المورد');
+  }
+
+  async function changeSupplierOwnPassword(supId, newPass) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const sup = (state.suppliers || []).find(s => s.id === supId);
+    const p = String(newPass || '').trim();
+    if (!sup || !p) {
+      if (typeof showToast === 'function') showToast('أدخل كلمة المرور الجديدة');
+      return;
+    }
+    sup.passwordHash = await hashPassword(p);
+    sup.passwordPlain = p;
+    sup.authVersion = (Number(sup.authVersion) || 1) + 1;
+    sup.credentialsUpdatedAt = new Date().toISOString();
+    persistSupplyState();
+    if (typeof showToast === 'function') showToast('تم تغيير كلمة المرور بنجاح');
   }
 
 
@@ -1684,7 +2072,7 @@
       if (typeof showToast === 'function') showToast('لم يتم العثور على عرض السعر');
       return;
     }
-    const hKey = String(getActiveHotelId() || '').trim().toLowerCase();
+    const hKey = String(getHotelKey() || '').trim().toLowerCase();
     const qHotel = String(q.hotelId || '').trim().toLowerCase();
     if (!isAdminRole() && !getActiveSupplierSession() && qHotel && hKey && qHotel !== hKey) {
       if (typeof showToast === 'function') showToast('هذا العرض يخص فندقًا آخر');
@@ -1740,6 +2128,7 @@
         <div><strong>رقم العرض:</strong> ${escapeH(q.id)}</div>
         <div><strong>الفندق:</strong> ${escapeH(q.hotelProfile?.hotelName || q.hotelId || '-')}</div>
         <div><strong>المورد:</strong> ${escapeH(q.supplierSnapshot?.companyName || '-')}</div>
+        <div><strong>العنوان الوطني للمورد:</strong> ${escapeH(q.supplierSnapshot?.nationalAddress || ((state.suppliers || []).find(s => String(s.id || '').toLowerCase() === String(q.supplierId || '').toLowerCase())?.nationalAddress) || '-')}</div>
         <div><strong>الحالة:</strong> <span class="badge badge-info">${escapeH(statusLabel(q.status))}</span></div>
       </div>
       <div style="overflow-x:auto;margin-bottom:14px;">
@@ -1812,6 +2201,14 @@
     openQuotesTrackerModal,
     renderQuotesTrackerBody,
     requestQuoteRevision,
+    updateSupplierCredentials,
+    updateSupplierProfile,
+    uploadSupplierLogo,
+    confirmPendingLogo,
+    removeSupplierLogo,
+    changeSupplierOwnPassword,
+    setTrackerFilter,
+    compressImageFile,
     renderPortal: renderSupplierPortal
   };
 
@@ -1831,7 +2228,7 @@
 (function () {
   const origCloseModal = window.closeModal;
   window.closeModal = function (id) {
-    if (id === 'modal-supplier-market' || id === 'modal-quote-cart' || id === 'modal-custom-part' || id === 'modal-quotes-tracker') {
+    if (id === 'modal-supplier-market' || id === 'modal-quote-cart' || id === 'modal-custom-part' || id === 'modal-quotes-tracker' || id === 'modal-quote-detail' || id === 'modal-logo-preview') {
       if (window.AlwateenSupply && typeof window.AlwateenSupply.closeModalEl === 'function') {
         window.AlwateenSupply.closeModalEl(id);
         return;
@@ -1970,38 +2367,6 @@
     };
   }
   window.AlwateenSupply.updateQuotesHeaderBadge = updateQuotesHeaderBadge;
-
-  // Logo upload & supplier password self-change
-  window.AlwateenSupply.uploadSupplierLogo = function (supId, inputEl) {
-    if (typeof state === 'undefined') return;
-    ensureSupplyState(state);
-    const sup = (state.suppliers || []).find(s => s.id === supId);
-    const file = inputEl && inputEl.files && inputEl.files[0];
-    if (!sup || !file) return;
-    const reader = new FileReader();
-    reader.onload = function (ev) {
-      sup.logo = String(ev.target.result || '');
-      try { persistSupplyState(); } catch (_) { try { if (typeof saveState === 'function') saveState(); } catch (__) {} }
-      try { if (typeof refreshAllSupplyViews === 'function') refreshAllSupplyViews(); else renderAdminSuppliersTab(); } catch (_) {}
-      if (typeof showToast === 'function') showToast('تم تحديث شعار المورد بنجاح');
-    };
-    reader.readAsDataURL(file);
-  };
-
-  window.AlwateenSupply.changeSupplierOwnPassword = async function (supId, newPass) {
-    if (typeof state === 'undefined') return;
-    ensureSupplyState(state);
-    const sup = (state.suppliers || []).find(s => s.id === supId);
-    const p = String(newPass || '').trim();
-    if (!sup || !p) {
-      if (typeof showToast === 'function') showToast('أدخل كلمة المرور الجديدة');
-      return;
-    }
-    sup.passwordHash = await hashPassword(p);
-    sup.passwordPlain = p;
-    persistSupplyState();
-    if (typeof showToast === 'function') showToast('تم تغيير كلمة المرور بنجاح');
-  };
 
   setTimeout(updateQuotesHeaderBadge, 800);
 })();
