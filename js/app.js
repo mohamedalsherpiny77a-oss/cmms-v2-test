@@ -2873,31 +2873,40 @@ function togglePasswordVisibility(inputId, btnEl) {
     showToast('تم قبول الطلب — يمكنك الآن الضغط على تنفيذ عند الانتهاء');
   }
 
+  let pendingCompletionReqId = null;
+  let pendingCompletionAssetId = null;
+
   function executeRequest(reqId) {
     const asset = state.assets.find(a => a.id === currentAssetId);
     const req = asset?.requests.find(r => r.id === reqId);
     if (!req) return;
-    req.status = 'completed';
-    req.completedAt = new Date().toLocaleString('ar-SA');
-    saveState();
-    renderMachineRequests(asset);
-    showToast(t('toastReqCompleted'));
-    // فتح صفحة/نموذج تسجيل عمل صيانة منجز مباشرة ليكتب الفني ما تم إنجازه
+    // Do NOT mark as completed yet — require logging the completed maintenance work first!
+    pendingCompletionReqId = req.id;
+    pendingCompletionAssetId = asset.id;
+    if (req.status === 'pending') {
+      req.status = 'accepted';
+      req.acceptedAt = new Date().toLocaleString('ar-SA');
+      saveState();
+      renderMachineRequests(asset);
+    }
+    showToast('سجّل عمل الصيانة المنجز أولاً ثم احفظ ليتم تحويل الطلب إلى تم التنفيذ');
     try {
+      if (typeof switchMachineTab === 'function') switchMachineTab('logs');
       const detailsEl = document.getElementById('log-details');
-      const techEl = document.getElementById('log-tech');
-      const formEl = document.getElementById('log-form') || document.getElementById('add-log-box') || (detailsEl && detailsEl.closest('form, .card, section'));
-      if (detailsEl && !detailsEl.value.trim()) {
-        detailsEl.value = `تنفيذ بلاغ رقم (${req.id}): ${req.description || req.title || ''}`.trim();
-      }
-      if (techEl && !techEl.value.trim() && currentRole === 'tech') {
-        techEl.focus();
+      const techEl = document.getElementById('log-tech-name');
+      const tabLogs = document.getElementById('mtab-logs');
+      const formEl = (detailsEl && detailsEl.closest('.card, form, section')) || tabLogs;
+      if (detailsEl) {
+        detailsEl.value = `تنفيذ طلب رقم (${req.id}): ${req.detail || req.title || ''}`.trim();
       }
       if (formEl) {
         formEl.classList.remove('hidden');
         formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-      setTimeout(() => { if (detailsEl) detailsEl.focus(); }, 250);
+      setTimeout(() => {
+        if (techEl && !techEl.value.trim()) techEl.focus();
+        else if (detailsEl) detailsEl.focus();
+      }, 220);
     } catch (_) {}
   }
   window.executeRequest = executeRequest;
@@ -3020,22 +3029,39 @@ function togglePasswordVisibility(inputId, btnEl) {
       triggerSystemAlert(alertTitle, alertBody, 'rep-' + Date.now());
     }
 
+    const newLogId = 'LOG-' + Date.now();
     asset.logs = asset.logs || [];
     asset.logs.unshift({
-      id: 'LOG-' + Date.now(),
+      id: newLogId,
       tech,
       type,
       details: details + stockMsg,
+      linkedRequestId: (pendingCompletionAssetId === asset.id && pendingCompletionReqId) ? pendingCompletionReqId : '',
       date: new Date().toISOString().split('T')[0]
     });
+    let completedLinkedReq = false;
+    if (pendingCompletionReqId && pendingCompletionAssetId === asset.id) {
+      const targetReq = (asset.requests || []).find(r => r.id === pendingCompletionReqId);
+      if (targetReq) {
+        targetReq.status = 'completed';
+        targetReq.completedAt = new Date().toLocaleString('ar-SA');
+        targetReq.completedBy = tech;
+        targetReq.completedLogId = newLogId;
+        completedLinkedReq = true;
+      }
+      pendingCompletionReqId = null;
+      pendingCompletionAssetId = null;
+    }
     document.getElementById('log-details').value = '';
     if (document.getElementById('log-part-qty')) document.getElementById('log-part-qty').value = '1';
     if (document.getElementById('log-part-select')) document.getElementById('log-part-select').value = '';
     saveState();
+    pushStateToFirestore(true);
+    renderMachineRequests(asset);
     renderMachineLogsAndComments(asset);
     renderSpareParts(asset);
     populateLogPartSelect(asset);
-    showToast(t('toastLogSaved') + stockMsg);
+    showToast((completedLinkedReq ? 'تم حفظ عمل الصيانة وتحويل الطلب إلى (تم التنفيذ) ✅' : t('toastLogSaved')) + stockMsg);
   }
 
   function addMachineComment() {
