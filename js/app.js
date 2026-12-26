@@ -1519,6 +1519,17 @@ function togglePasswordVisibility(inputId, btnEl) {
               if (!remoteHasMore && remoteData.updatedAt && state.updatedAt && Date.parse(remoteData.updatedAt) < Date.parse(state.updatedAt)) {
                 return;
               }
+              let effectiveAssets = remoteData.assets;
+              if (remoteData.assetsSplitMode === true) {
+                try {
+                  const aSnap = await firestoreDb.collection('assets').get();
+                  if (!aSnap.empty) {
+                    const loaded = [];
+                    aSnap.forEach(d => { const data = d.data(); if (data && data.deleted !== true) loaded.push(data); });
+                    if (loaded.length) effectiveAssets = loaded;
+                  }
+                } catch (e) { console.warn('assets split read failed:', e && e.code); }
+              }
               const payload = await normalizeSecretsInState({
                 adminAuth: remoteData.adminAuth || state.adminAuth,
                 footerCompanyAfter: remoteData.footerCompanyAfter || state.footerCompanyAfter,
@@ -1526,7 +1537,7 @@ function togglePasswordVisibility(inputId, btnEl) {
                 firebaseConfig: state.firebaseConfig,
                 updatedAt: remoteData.updatedAt || new Date().toISOString(),
                 hotels: remoteData.hotels,
-                assets: remoteData.assets
+                assets: effectiveAssets
               });
               const sig = JSON.stringify({
                 hotels: payload.hotels,
@@ -1604,8 +1615,9 @@ function togglePasswordVisibility(inputId, btnEl) {
     }
   }
 
-  function mirrorScalableSubcollections(cleanPayload) {
-    // Ready for 46-line Firestore rules (settings + hotels subcollections) without breaking main_state
+  const _lastMirroredAssetSig = {};
+  function mirrorScalableSubcollections(cleanPayload, fullAssetsList) {
+    // Dual-write settings, hotels, and changed assets into dedicated Firestore collections (100% backward-compatible)
     if (!firestoreDb || !cleanPayload) return;
     try {
       const settingsRef = firestoreDb.collection('cmms_sync').doc('settings');
@@ -1616,17 +1628,36 @@ function togglePasswordVisibility(inputId, btnEl) {
         updatedAt: cleanPayload.updatedAt
       }, { merge: true }).catch(() => {});
 
-      const batch = firestoreDb.batch();
-      let ops = 0;
       const hotelCount = Array.isArray(cleanPayload.hotels) ? cleanPayload.hotels.length : 0;
-      if (hotelCount > 0 && hotelCount <= 100) {
+      if (hotelCount > 0 && hotelCount <= 400) {
+        const hBatch = firestoreDb.batch();
+        let hOps = 0;
         cleanPayload.hotels.forEach(h => {
           if (!h || !h.id) return;
-          const hRef = firestoreDb.collection('hotels').doc(String(h.id));
-          batch.set(hRef, { ...h, updatedAt: cleanPayload.updatedAt }, { merge: true });
-          ops++;
+          hBatch.set(firestoreDb.collection('hotels').doc(String(h.id)), { ...h, updatedAt: cleanPayload.updatedAt }, { merge: true });
+          hOps++;
         });
-        if (ops > 0) batch.commit().catch(() => {});
+        if (hOps > 0) hBatch.commit().catch(() => {});
+      }
+
+      // Mirror ONLY changed assets in chunks of 400 to minimize Spark writes & never hit 1MB main_state ceiling
+      const assetsToMirror = Array.isArray(fullAssetsList) ? fullAssetsList : (Array.isArray(cleanPayload.assets) ? cleanPayload.assets : []);
+      const changed = [];
+      assetsToMirror.forEach(a => {
+        if (!a || !a.id) return;
+        const sig = JSON.stringify(a);
+        if (_lastMirroredAssetSig[a.id] !== sig) {
+          _lastMirroredAssetSig[a.id] = sig;
+          changed.push(a);
+        }
+      });
+      for (let i = 0; i < changed.length; i += 400) {
+        const chunk = changed.slice(i, i + 400);
+        const aBatch = firestoreDb.batch();
+        chunk.forEach(a => {
+          aBatch.set(firestoreDb.collection('assets').doc(String(a.id)), { ...a, deleted: false, updatedAt: cleanPayload.updatedAt }, { merge: true });
+        });
+        aBatch.commit().catch((err) => console.warn('assets mirror skipped:', err && err.code));
       }
     } catch (e) {}
   }
@@ -1659,9 +1690,19 @@ function togglePasswordVisibility(inputId, btnEl) {
         }
         const serialized = JSON.stringify(cleanPayload);
         const approxBytes = typeof Blob !== 'undefined' ? new Blob([serialized]).size : serialized.length;
-        if (approxBytes > FIRESTORE_SAFE_DOC_BYTES) {
-          console.warn('CMMS main_state approaching Firestore 1MB limit:', Math.round(approxBytes / 1024), 'KB');
-          showToast('تنبيه قابلية التوسع: حجم البيانات اقترب من حد 1MB — يُنصح بتفعيل المجموعات الفرعية', true);
+        const fullAssetsSnapshot = Array.isArray(cleanPayload.assets) ? JSON.parse(JSON.stringify(cleanPayload.assets)) : [];
+        let docToWrite = cleanPayload;
+        if (approxBytes > 850 * 1024) {
+          // Auto-split mode: keep lightweight asset index in main_state and full specs/logs/requests in dedicated `assets` collection
+          docToWrite = {
+            ...cleanPayload,
+            assetsSplitMode: true,
+            assets: fullAssetsSnapshot.map(a => ({
+              id: a.id, hotelId: a.hotelId, code: a.code, name: a.name,
+              category: a.category, section: a.section, status: a.status
+            }))
+          };
+          console.info('CMMS auto-split active for main_state:', Math.round(approxBytes / 1024), 'KB -> full assets stored in /assets collection');
         }
         lastSyncedSignature = JSON.stringify({
           hotels: cleanPayload.hotels,
@@ -1670,8 +1711,8 @@ function togglePasswordVisibility(inputId, btnEl) {
           footerCompanyAfter: cleanPayload.footerCompanyAfter
         });
         const doWrite = () => {
-          return firestoreDb.collection(FIRESTORE_DOC_PATH[0]).doc(FIRESTORE_DOC_PATH[1]).set(cleanPayload).then(() => {
-            mirrorScalableSubcollections(cleanPayload);
+          return firestoreDb.collection(FIRESTORE_DOC_PATH[0]).doc(FIRESTORE_DOC_PATH[1]).set(docToWrite).then(() => {
+            mirrorScalableSubcollections(cleanPayload, fullAssetsSnapshot);
           }).catch((err) => {
             console.warn('Firestore write error:', err);
             const code = (err && (err.code || err.message)) || 'unknown';
@@ -4004,6 +4045,12 @@ function togglePasswordVisibility(inputId, btnEl) {
 هل أنت متأكد من حذف المعدة "${assetName}"${hotelLabel}؟`
     );
     if (!ok) return;
+    if (firestoreDb) {
+      try {
+        firestoreDb.collection('assets').doc(String(assetId)).set({ id: assetId, deleted: true, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+        delete _lastMirroredAssetSig[assetId];
+      } catch (_) {}
+    }
     state.assets = state.assets.filter(a => a.id !== assetId);
     saveState();
     showAdminDashboard();

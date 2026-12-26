@@ -20,6 +20,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // المعدات (مجموعة مستقلة للتوسع وتجنب حد 1MB في main_state)
+    match /assets/{assetId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
     // الموردون (مع منتجاتهم وبيانات الدخول واللوجو والعنوان الوطني)
     match /suppliers/{supplierId} {
       allow read: if isSignedIn();
