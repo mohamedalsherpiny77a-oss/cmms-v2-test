@@ -1411,6 +1411,9 @@ function togglePasswordVisibility(inputId, btnEl) {
       updateTopbar();
       const asset = state.assets.find(a => a.id === currentAssetId);
       if (asset) renderMachineDetails(asset);
+    } else if (!document.getElementById('view-sections').classList.contains('hidden')) {
+      updateTopbar();
+      if (typeof renderSectionsView === 'function') renderSectionsView();
     } else if (currentRole === 'admin' && !document.getElementById('view-admin').classList.contains('hidden')) {
       showAdminDashboard();
     }
@@ -1459,9 +1462,9 @@ function togglePasswordVisibility(inputId, btnEl) {
           if (snap.exists) {
             const remoteData = snap.data();
             if (remoteData && Array.isArray(remoteData.hotels) && Array.isArray(remoteData.assets)) {
-              const remoteTs = remoteData.updatedAt ? Date.parse(remoteData.updatedAt) : 0;
-              const localTs = state.updatedAt ? Date.parse(state.updatedAt) : 0;
-              if (localTs && remoteTs && remoteTs < localTs) {
+              // Always accept authoritative Firestore snapshot changes (avoid dropping updates due to phone/laptop clock skew)
+              const remoteHasMore = JSON.stringify(remoteData.assets || []) !== JSON.stringify(state.assets || []);
+              if (!remoteHasMore && remoteData.updatedAt && state.updatedAt && Date.parse(remoteData.updatedAt) < Date.parse(state.updatedAt)) {
                 return;
               }
               const payload = await normalizeSecretsInState({
@@ -1614,11 +1617,30 @@ function togglePasswordVisibility(inputId, btnEl) {
           baseUrl: cleanPayload.baseUrl,
           footerCompanyAfter: cleanPayload.footerCompanyAfter
         });
-        firestoreDb.collection(FIRESTORE_DOC_PATH[0]).doc(FIRESTORE_DOC_PATH[1]).set(cleanPayload).then(() => {
-          mirrorScalableSubcollections(cleanPayload);
-        }).catch((err) => {
-          console.warn('Firestore write error:', err);
-        });
+        const doWrite = () => {
+          return firestoreDb.collection(FIRESTORE_DOC_PATH[0]).doc(FIRESTORE_DOC_PATH[1]).set(cleanPayload).then(() => {
+            mirrorScalableSubcollections(cleanPayload);
+          }).catch((err) => {
+            console.warn('Firestore write error:', err);
+            const code = (err && (err.code || err.message)) || 'unknown';
+            const statusEl = document.getElementById('cloud-status-text');
+            if (statusEl) statusEl.textContent = 'خطأ مزامنة السحابة: ' + code;
+            if (typeof showToast === 'function') {
+              showToast('فشلت المزامنة السحابية (' + code + ')', true);
+            }
+          });
+        };
+        const fbAuth = (firestoreDb.app && typeof firestoreDb.app.auth === 'function') ? firestoreDb.app.auth() : null;
+        if (fbAuth && !fbAuth.currentUser) {
+          fbAuth.signInAnonymously().then(doWrite).catch((authErr) => {
+            console.warn('Anonymous auth before write failed:', authErr);
+            if (typeof showToast === 'function') {
+              showToast('تعذر المصادقة للمزامنة السحابية: ' + ((authErr && authErr.code) || ''), true);
+            }
+          });
+        } else {
+          doWrite();
+        }
       } catch (e) {}
     };
     if (immediate) {
@@ -2766,6 +2788,7 @@ function togglePasswordVisibility(inputId, btnEl) {
     });
     document.getElementById('req-maint-desc').value = '';
     saveState();
+    pushStateToFirestore(true);
     renderMachineRequests(asset);
     showToast(t('toastMaintReqSent'));
   }
@@ -2792,6 +2815,7 @@ function togglePasswordVisibility(inputId, btnEl) {
     document.getElementById('req-part-name').value = '';
     document.getElementById('req-part-note').value = '';
     saveState();
+    pushStateToFirestore(true);
     renderMachineRequests(asset);
     showToast(t('toastPartReqSent'));
   }
