@@ -371,6 +371,15 @@ function togglePasswordVisibility(inputId, btnEl) {
       sectionsBackAllBtn: '⬅ العودة لكل الأقسام',
       sectionsAddMachineBtn: '➕ إضافة معدة لهذا القسم',
       sectionsBackBtn: '🗂️ العودة للأقسام',
+      quotesHeaderBtn: '📋 عروض الأسعار',
+      openMarketBtn: '🛒 البحث عن قطع الغيار لدى الموردين وطلب عرض سعر',
+      adminTabSuppliers: '🏭 الموردين وعروض الأسعار',
+      reqAcceptedBadge: '✅ تم القبول — قيد التنفيذ',
+      reqAcceptBtn: '👍 قبول',
+      reqExecuteBtn: '✔️ تنفيذ',
+      toastReqAccepted: 'تم قبول الطلب — يمكنك الآن الضغط على تنفيذ عند الانتهاء',
+      toastExecuteLogFirst: 'سجّل عمل الصيانة المنجز أولاً ثم احفظ ليتم تحويل الطلب إلى تم التنفيذ',
+      toastLogAndCompleted: 'تم حفظ عمل الصيانة وتحويل الطلب إلى (تم التنفيذ) ✅',
       sectionsCountUnit: 'معدة',
       sectionsIssuesPrefix: '⚠️ ',
       sectionsIssuesSuffix: ' تحت الصيانة / متوقفة',
@@ -574,6 +583,15 @@ function togglePasswordVisibility(inputId, btnEl) {
       sectionsBackAllBtn: '⬅ Back to All Sections',
       sectionsAddMachineBtn: '➕ Add Machine to Section',
       sectionsBackBtn: '🗂️ Back to Sections',
+      quotesHeaderBtn: '📋 Price Quotes',
+      openMarketBtn: '🛒 Search Supplier Spare Parts & Request Quote',
+      adminTabSuppliers: '🏭 Suppliers & Quotes',
+      reqAcceptedBadge: '✅ Accepted — In Progress',
+      reqAcceptBtn: '👍 Accept',
+      reqExecuteBtn: '✔️ Complete',
+      toastReqAccepted: 'Request accepted — click Complete once finished',
+      toastExecuteLogFirst: 'Log the completed maintenance work first, then save to mark the request as completed',
+      toastLogAndCompleted: 'Maintenance work logged and request marked Completed ✅',
       sectionsCountUnit: 'assets',
       sectionsIssuesPrefix: '⚠️ ',
       sectionsIssuesSuffix: ' under maintenance / stopped',
@@ -777,6 +795,15 @@ function togglePasswordVisibility(inputId, btnEl) {
       sectionsBackAllBtn: '⬅ تمام شعبوں پر واپس',
       sectionsAddMachineBtn: '➕ اس شعبے میں آلہ شامل کریں',
       sectionsBackBtn: '🗂️ شعبوں پر واپس',
+      quotesHeaderBtn: '📋 کوٹیشنز',
+      openMarketBtn: '🛒 سپلائر کے پاس پرزے تلاش کریں اور کوٹیشن مانگیں',
+      adminTabSuppliers: '🏭 سپلائرز اور کوٹیشنز',
+      reqAcceptedBadge: '✅ قبول شدہ — جاری ہے',
+      reqAcceptBtn: '👍 قبول کریں',
+      reqExecuteBtn: '✔️ مکمل کریں',
+      toastReqAccepted: 'درخواست قبول ہو گئی — مکمل ہونے پر مکمل کریں دبائیں',
+      toastExecuteLogFirst: 'پہلے مکمل شدہ مرمت کا اندراج کریں پھر محفوظ کریں تاکہ درخواست مکمل ہو جائے',
+      toastLogAndCompleted: 'مرمت کا اندراج محفوظ ہو گیا اور درخواست مکمل قرار دی گئی ✅',
       sectionsCountUnit: 'آلات',
       sectionsIssuesPrefix: '⚠️ ',
       sectionsIssuesSuffix: ' زیر مرمت / بند',
@@ -947,6 +974,16 @@ function togglePasswordVisibility(inputId, btnEl) {
     setText('btn-sections-back-all', t('sectionsBackAllBtn'));
     setText('btn-add-machine-in-section', t('sectionsAddMachineBtn'));
     setText('btn-back-to-sections', t('sectionsBackBtn'));
+    setText('btn-open-supplier-market', t('openMarketBtn'));
+    setText('atab-btn-suppliers', t('adminTabSuppliers'));
+    const qBtn = document.getElementById('btn-quotes-header');
+    if (qBtn) {
+      const qBadge = document.getElementById('quotes-count-badge');
+      const countText = qBadge ? qBadge.textContent : '0';
+      const badgeHidden = qBadge ? qBadge.classList.contains('hidden') : true;
+      qBtn.innerHTML = `${escapeHtml(t('quotesHeaderBtn'))} <span id="quotes-count-badge" class="bell-badge${badgeHidden ? ' hidden' : ''}" style="position:static;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-right:4px;font-size:0.7rem;border-radius:999px;background:#ef4444;color:#fff;">${escapeHtml(countText)}</span>`;
+    }
+    try { window.currentLang = currentLang; } catch (_) {}
     renderFooterTexts();
   }
 
@@ -963,9 +1000,17 @@ function togglePasswordVisibility(inputId, btnEl) {
       updateTopbar();
       const asset = state.assets.find(a => a.id === currentAssetId);
       if (asset) renderMachineDetails(asset);
+    } else if (!document.getElementById('view-sections').classList.contains('hidden')) {
+      updateTopbar();
+      if (typeof renderSectionsView === 'function') renderSectionsView();
     } else {
       updateTopbar();
     }
+    try {
+      if (window.AlwateenSupply && typeof window.AlwateenSupply.refreshLanguage === 'function') {
+        window.AlwateenSupply.refreshLanguage();
+      }
+    } catch (_) {}
   }
 
   /* ================= PWA DIRECT INSTALL & BACKGROUND SERVICE WORKER ================= */
@@ -2040,7 +2085,6 @@ function togglePasswordVisibility(inputId, btnEl) {
     document.getElementById('main-topbar').classList.add('hidden');
     document.getElementById('view-welcome').classList.add('hidden');
     document.getElementById('view-sections')?.classList.add('hidden');
-    document.getElementById('view-sections')?.classList.add('hidden');
     document.getElementById('view-machine').classList.add('hidden');
     document.getElementById('view-admin').classList.add('hidden');
     document.getElementById('view-app-login').classList.remove('hidden');
@@ -2846,7 +2890,7 @@ function togglePasswordVisibility(inputId, btnEl) {
         <div>
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
             <span class="badge ${r.status === 'pending' ? 'badge-maintenance' : (r.status === 'accepted' ? 'badge-info' : 'badge-operational')}">
-              ${r.status === 'pending' ? t('reqPending') : (r.status === 'accepted' ? '✅ تم القبول — قيد التنفيذ' : t('reqDone'))}
+              ${r.status === 'pending' ? t('reqPending') : (r.status === 'accepted' ? t('reqAcceptedBadge') : t('reqDone'))}
             </span>
             <strong style="font-size:0.95rem;">${escapeHtml(r.title)}</strong>
           </div>
@@ -2854,8 +2898,8 @@ function togglePasswordVisibility(inputId, btnEl) {
           <div style="font-size:0.76rem;color:var(--text-muted);margin-top:4px;">${t('reqBy')} ${escapeHtml(r.sender)} • ${escapeHtml(r.date)}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${canAccept && r.status === 'pending' ? `<button class="btn btn-outline btn-sm" style="border-color:#3b82f6;color:#93c5fd;" onclick="acceptRequest('${escapeHtml(r.id)}')">👍 قبول</button>` : ''}
-          ${canAccept && (r.status === 'pending' || r.status === 'accepted') ? `<button class="btn btn-emerald btn-sm" onclick="executeRequest('${escapeHtml(r.id)}')">✔️ تنفيذ</button>` : ''}
+          ${canAccept && r.status === 'pending' ? `<button class="btn btn-outline btn-sm" style="border-color:#3b82f6;color:#93c5fd;" onclick="acceptRequest('${escapeHtml(r.id)}')">${t('reqAcceptBtn')}</button>` : ''}
+          ${canAccept && (r.status === 'pending' || r.status === 'accepted') ? `<button class="btn btn-emerald btn-sm" onclick="executeRequest('${escapeHtml(r.id)}')">${t('reqExecuteBtn')}</button>` : ''}
           ${isAdmin ? `<button class="btn btn-red btn-sm" onclick="deleteRequest('${escapeHtml(r.id)}')">🗑️</button>` : ''}
         </div>
       </div>
@@ -2870,7 +2914,7 @@ function togglePasswordVisibility(inputId, btnEl) {
     req.acceptedAt = new Date().toLocaleString('ar-SA');
     saveState();
     renderMachineRequests(asset);
-    showToast('تم قبول الطلب — يمكنك الآن الضغط على تنفيذ عند الانتهاء');
+    showToast(t('toastReqAccepted'));
   }
 
   let pendingCompletionReqId = null;
@@ -2889,7 +2933,7 @@ function togglePasswordVisibility(inputId, btnEl) {
       saveState();
       renderMachineRequests(asset);
     }
-    showToast('سجّل عمل الصيانة المنجز أولاً ثم احفظ ليتم تحويل الطلب إلى تم التنفيذ');
+    showToast(t('toastExecuteLogFirst'));
     try {
       if (typeof switchMachineTab === 'function') switchMachineTab('logs');
       const detailsEl = document.getElementById('log-details');
@@ -3061,7 +3105,7 @@ function togglePasswordVisibility(inputId, btnEl) {
     renderMachineLogsAndComments(asset);
     renderSpareParts(asset);
     populateLogPartSelect(asset);
-    showToast((completedLinkedReq ? 'تم حفظ عمل الصيانة وتحويل الطلب إلى (تم التنفيذ) ✅' : t('toastLogSaved')) + stockMsg);
+    showToast((completedLinkedReq ? t('toastLogAndCompleted') : t('toastLogSaved')) + stockMsg);
   }
 
   function addMachineComment() {

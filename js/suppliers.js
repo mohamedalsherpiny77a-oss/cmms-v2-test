@@ -3,6 +3,192 @@
   const VAT_RATE = 0.15;
   const MAX_IMG_BYTES = 150 * 1024; // ~150 KB target for compressed images
 
+  function getSupLang() {
+    try {
+      if (typeof window !== 'undefined' && window.currentLang) return window.currentLang;
+      const saved = localStorage.getItem('MULTI_HOTEL_CMMS_LANG');
+      if (saved === 'en' || saved === 'ur' || saved === 'ar') return saved;
+    } catch (_) {}
+    return 'ar';
+  }
+  const S_I18N = {
+    ar: {
+      currency: 'ر.س',
+      suppliersFab: '🏭 الموردون',
+      marketFab: '🏪 سوق الموردين',
+      cartFab: '🧺 السلة',
+      customFab: '🧩 طلب قطعة غير مدرجة',
+      close: '✕ إغلاق',
+      print: '🖨️ طباعة',
+      printPO: '🖨️ طباعة طلب الشراء',
+      viewEval: '📄 عرض / تقييم',
+      viewDetails: '📄 عرض التفاصيل',
+      accept: '✅ قبول',
+      defer: '⏸️ تأجيل',
+      revise: '✏️ تعديل',
+      reject: '❌ رفض',
+      all: 'الكل',
+      atSupplier: 'عند المورد',
+      pendingHotel: 'بانتظار إدارة الفندق',
+      approved: 'مقبولة / قيد التنفيذ',
+      deferred: 'مؤجلة',
+      rejected: 'مرفوضة',
+      done: 'تم التوريد/مغلقة',
+      quotesTitle: '📋 متابعة عروض الأسعار والطلبات',
+      quoteDetailTitle: '📄 تفاصيل عرض السعر وطلب الشراء',
+      marketTitle: '🏪 سوق الموردين وقطع الغيار',
+      cartTitle: '🧺 سلة طلبات عروض الأسعار (15% VAT)',
+      customTitle: '🧩 طلب قطعة غيار غير مدرجة من مورد محدد',
+      engHint: 'وضع المتابعة للمهندس: يمكنك إنشاء الطلبات ومتابعة حالتها وطباعتها هنا. قرار القبول أو الرفض أو التأجيل خاص بإدارة الفندق بعد موافقة المورد.',
+      noQuotes: 'لا توجد عروض أسعار ضمن هذا التصنيف.',
+      customHeading: '🧩 طلبات القطع غير المدرجة',
+      noCustom: 'لا توجد طلبات قطع ضمن هذا التصنيف.',
+      colRef: 'الرقم',
+      colHotel: 'الفندق',
+      colSupplier: 'المورد',
+      colTotal: 'الإجمالي (15% VAT)',
+      colStatus: 'الحالة الحالية',
+      colActions: 'إجراءات',
+      colPart: 'القطعة',
+      colItem: 'الصنف',
+      colCode: 'الرمز',
+      colQty: 'الكمية',
+      colPrice: 'السعر',
+      colSub: 'المجموع الفرعي',
+      colVat: 'ضريبة القيمة المضافة (15%)',
+      colGrand: 'الإجمالي النهائي',
+      notePh: 'ملاحظة التقييم (قبول / رفض / تأجيل)',
+      mgrNotes: 'ملاحظات الإدارة:',
+      natAddr: 'العنوان الوطني للمورد:',
+      st_pending_supplier: 'بانتظار مراجعة المورد',
+      st_pending_hotel_approval: 'بانتظار اعتماد إدارة الفندق',
+      st_approved_for_execution: 'مقبول — بانتظار تنفيذ المورد',
+      st_in_progress: 'تحت التنفيذ والتجهيز',
+      st_deferred: 'مؤجل للمراجعة',
+      st_executed: 'تم التوريد',
+      st_closed: 'مغلق بعد التوريد',
+      st_rejected: 'مرفوض'
+    },
+    en: {
+      currency: 'SAR',
+      suppliersFab: '🏭 Suppliers',
+      marketFab: '🏪 Supplier Market',
+      cartFab: '🧺 Cart',
+      customFab: '🧩 Custom Part',
+      close: '✕ Close',
+      print: '🖨️ Print',
+      printPO: '🖨️ Print Purchase Order',
+      viewEval: '📄 View / Evaluate',
+      viewDetails: '📄 View Details',
+      accept: '✅ Accept',
+      defer: '⏸️ Defer',
+      revise: '✏️ Revise',
+      reject: '❌ Reject',
+      all: 'All',
+      atSupplier: 'At Supplier',
+      pendingHotel: 'Pending Hotel Mgmt',
+      approved: 'Approved / In Progress',
+      deferred: 'Deferred',
+      rejected: 'Rejected',
+      done: 'Supplied / Closed',
+      quotesTitle: '📋 Price Quotes & Requests Tracker',
+      quoteDetailTitle: '📄 Quote & Purchase Request Details',
+      marketTitle: '🏪 Suppliers Spare Parts Market',
+      cartTitle: '🧺 Quote Request Cart (15% VAT)',
+      customTitle: '🧩 Custom Unlisted Part Request',
+      engHint: 'Engineer view-only tracking: you can submit requests, track status, and print here. Accept/Reject/Defer is restricted to Hotel Management after supplier approval.',
+      noQuotes: 'No price quotes in this category.',
+      customHeading: '🧩 Custom Part Requests',
+      noCustom: 'No custom part requests in this category.',
+      colRef: 'Ref #',
+      colHotel: 'Hotel',
+      colSupplier: 'Supplier',
+      colTotal: 'Total (15% VAT)',
+      colStatus: 'Status',
+      colActions: 'Actions',
+      colPart: 'Part',
+      colItem: 'Item',
+      colCode: 'Code',
+      colQty: 'Qty',
+      colPrice: 'Price',
+      colSub: 'Subtotal',
+      colVat: 'VAT (15%)',
+      colGrand: 'Grand Total',
+      notePh: 'Evaluation note (accept / reject / defer)',
+      mgrNotes: 'Management Notes:',
+      natAddr: 'Supplier National Address:',
+      st_pending_supplier: 'Pending supplier review',
+      st_pending_hotel_approval: 'Pending hotel management approval',
+      st_approved_for_execution: 'Approved — awaiting supplier execution',
+      st_in_progress: 'In progress',
+      st_deferred: 'Deferred for review',
+      st_executed: 'Supplied',
+      st_closed: 'Closed after delivery',
+      st_rejected: 'Rejected'
+    },
+    ur: {
+      currency: 'SAR',
+      suppliersFab: '🏭 سپلائرز',
+      marketFab: '🏪 سپلائر مارکیٹ',
+      cartFab: '🧺 ٹوکری',
+      customFab: '🧩 غیر درج شدہ پرزہ',
+      close: '✕ بند کریں',
+      print: '🖨️ پرنٹ',
+      printPO: '🖨️ پرچیز آرڈر پرنٹ کریں',
+      viewEval: '📄 دیکھیں / فیصلہ کریں',
+      viewDetails: '📄 تفصیلات دیکھیں',
+      accept: '✅ قبول کریں',
+      defer: '⏸️ مؤخر کریں',
+      revise: '✏️ ترمیم',
+      reject: '❌ مسترد کریں',
+      all: 'سب',
+      atSupplier: 'سپلائر کے پاس',
+      pendingHotel: 'ہوٹل انتظامیہ کے انتظار میں',
+      approved: 'منظور شدہ / جاری',
+      deferred: 'مؤخر',
+      rejected: 'مسترد',
+      done: 'فراہم شدہ / بند',
+      quotesTitle: '📋 کوٹیشنز اور درخواستوں کا جائزہ',
+      quoteDetailTitle: '📄 کوٹیشن اور پرچیز آرڈر کی تفصیلات',
+      marketTitle: '🏪 سپلائرز کے اسپیئر پارٹس مارکیٹ',
+      cartTitle: '🧺 کوٹیشن درخواست ٹوکری (15% VAT)',
+      customTitle: '🧩 غیر درج شدہ پرزے کی درخواست',
+      engHint: 'انجینئر کے لیے صرف مشاہدہ: آپ درخواست بنا سکتے ہیں، حیثیت دیکھ سکتے ہیں اور پرنٹ کر سکتے ہیں۔ قبول/مسترد/مؤخر کرنے کا اختیار سپلائر کی منظوری کے بعد صرف ہوٹل انتظامیہ کو ہے۔',
+      noQuotes: 'اس زمرے میں کوئی کوٹیشن نہیں ہے۔',
+      customHeading: '🧩 غیر درج شدہ پرزوں کی درخواستیں',
+      noCustom: 'اس زمرے میں کوئی درخواست نہیں ہے۔',
+      colRef: 'نمبر',
+      colHotel: 'ہوٹل',
+      colSupplier: 'سپلائر',
+      colTotal: 'کل رقم (15% VAT)',
+      colStatus: 'حیثیت',
+      colActions: 'اقدامات',
+      colPart: 'پرزہ',
+      colItem: 'آئٹم',
+      colCode: 'کوڈ',
+      colQty: 'تعداد',
+      colPrice: 'قیمت',
+      colSub: 'ذیلی کل',
+      colVat: 'وی اے ٹی (15%)',
+      colGrand: 'حتمی کل',
+      notePh: 'فیصلے کا نوٹ (قبول / مسترد / مؤخر)',
+      mgrNotes: 'انتظامیہ کے نوٹس:',
+      natAddr: 'سپلائر کا قومی پتہ:',
+      st_pending_supplier: 'سپلائر کے جائزے کے انتظار میں',
+      st_pending_hotel_approval: 'ہوٹل انتظامیہ کی منظوری کے انتظار میں',
+      st_approved_for_execution: 'منظور شدہ — سپلائر کی تکمیل کے انتظار میں',
+      st_in_progress: 'کام جاری ہے',
+      st_deferred: 'جائزے کے لیے مؤخر',
+      st_executed: 'فراہم کر دیا گیا',
+      st_closed: 'ترسیل کے بعد بند',
+      st_rejected: 'مسترد'
+    }
+  };
+  function stTxt(key) {
+    const lang = getSupLang();
+    return (S_I18N[lang] && S_I18N[lang][key]) || S_I18N.ar[key] || key;
+  }
+
   function ensureSupplyState(state) {
     if (!state || typeof state !== 'object') return;
     if (!Array.isArray(state.suppliers)) {
@@ -132,7 +318,7 @@
 
   function fmtMoney(n) {
     const num = Number(n) || 0;
-    return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.س';
+    return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + stTxt('currency');
   }
 
 
@@ -315,20 +501,20 @@
   }
 
   function statusLabel(st) {
-    const map = {
-      pending_supplier: 'بانتظار مراجعة المورد',
-      pending_hotel_approval: 'بانتظار اعتماد الفندق',
-      pending_hotel: 'بانتظار اعتماد الفندق',
-      approved_for_execution: 'مقبول - بانتظار بدء التنفيذ من المورد',
-      in_progress: 'تحت التنفيذ والتجهيز',
-      deferred: 'مؤجل للمراجعة',
-      executed: 'تم التوريد',
-      closed: 'مغلق بعد التوريد',
-      rejected: 'مرفوض',
-      pending: 'بانتظار المورد',
-      quoted: 'بانتظار اعتماد الفندق'
+    const keyMap = {
+      pending_supplier: 'st_pending_supplier',
+      pending: 'st_pending_supplier',
+      pending_hotel_approval: 'st_pending_hotel_approval',
+      pending_hotel: 'st_pending_hotel_approval',
+      quoted: 'st_pending_hotel_approval',
+      approved_for_execution: 'st_approved_for_execution',
+      in_progress: 'st_in_progress',
+      deferred: 'st_deferred',
+      executed: 'st_executed',
+      closed: 'st_closed',
+      rejected: 'st_rejected'
     };
-    return map[st] || st || 'قيد المتابعة';
+    return keyMap[st] ? stTxt(keyMap[st]) : (st || stTxt('st_pending_supplier'));
   }
 
   function simpleFallbackHash(str) {
@@ -625,12 +811,12 @@
     const cartQty = (state.supplierCart || []).reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
     const buttons = [];
     if (isAdminRole()) {
-      buttons.push(`<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.jumpToAdminSuppliers()">🏭 الموردون</button>`);
+      buttons.push(`<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.jumpToAdminSuppliers()">${stTxt('suppliersFab')}</button>`);
     }
     if (isHotelOrEngineerRole() && !isAdminRole()) {
-      buttons.push(`<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openMarketplace()">🏪 سوق الموردين</button>`);
-      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCart()">🧺 السلة (${cartQty})</button>`);
-      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCustomPartModal()">🧩 طلب قطعة غير مدرجة</button>`);
+      buttons.push(`<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openMarketplace()">${stTxt('marketFab')}</button>`);
+      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCart()">${stTxt('cartFab')} (${cartQty})</button>`);
+      buttons.push(`<button type="button" class="btn btn-outline btn-sm" style="background:var(--card,#141a24);" onclick="window.AlwateenSupply.openCustomPartModal()">${stTxt('customFab')}</button>`);
     }
     fab.innerHTML = buttons.join('');
   }
@@ -1600,7 +1786,7 @@
           <div style="display:flex;gap:6px;align-items:center;">
             <span class="badge badge-info">${escapeH(statusLabel(q.status))}</span>
             <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openQuoteDetailModal('${escapeJs(q.id)}')">📄 عرض / تحكم</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">${stTxt('print')}</button>
           </div>
         </div>
         <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">الضريبي للفندق: ${escapeH(q.hotelProfile?.taxNumber || '')} • العنوان الوطني: ${escapeH(q.hotelProfile?.nationalAddress || '')}</div>
@@ -1951,7 +2137,7 @@
       m.innerHTML = `
         <div class="card" style="width:min(1040px,100%);max-height:90vh;overflow:auto;padding:18px;background:#111827;border-radius:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
-            <h3 style="margin:0;font-weight:900;">📋 متابعة عروض الأسعار والطلبات</h3>
+            <h3 id="quotes-tracker-title" style="margin:0;font-weight:900;">${stTxt('quotesTitle')}</h3>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.closeModalEl('modal-quotes-tracker')">✕ إغلاق</button>
           </div>
           <div id="quotes-tracker-body"></div>
@@ -2024,13 +2210,13 @@
     };
 
     const filterBtns = [
-      ['ALL', 'الكل (' + allHotelQuotes.length + ')'],
-      ['SUPPLIER', 'عند المورد (' + countOf('SUPPLIER') + ')'],
-      ['PENDING', 'بانتظار إدارة الفندق (' + countOf('PENDING') + ')'],
-      ['APPROVED', 'مقبولة / قيد التنفيذ (' + countOf('APPROVED') + ')'],
-      ['DEFERRED', 'مؤجلة (' + countOf('DEFERRED') + ')'],
-      ['REJECTED', 'مرفوضة (' + countOf('REJECTED') + ')'],
-      ['DONE', 'تم التوريد/مغلقة (' + countOf('DONE') + ')']
+      ['ALL', stTxt('all') + ' (' + allHotelQuotes.length + ')'],
+      ['SUPPLIER', stTxt('atSupplier') + ' (' + countOf('SUPPLIER') + ')'],
+      ['PENDING', stTxt('pendingHotel') + ' (' + countOf('PENDING') + ')'],
+      ['APPROVED', stTxt('approved') + ' (' + countOf('APPROVED') + ')'],
+      ['DEFERRED', stTxt('deferred') + ' (' + countOf('DEFERRED') + ')'],
+      ['REJECTED', stTxt('rejected') + ' (' + countOf('REJECTED') + ')'],
+      ['DONE', stTxt('done') + ' (' + countOf('DONE') + ')']
     ].map(([k, lbl]) => `<button type="button" class="btn ${_trackerFilter === k ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="window.AlwateenSupply.setTrackerFilter('${k}')">${lbl}</button>`).join('');
 
     const rows = visibleQuotes.map(q => {
@@ -2043,15 +2229,15 @@
         <td>${fmtMoney(q.totalWithVat)}</td>
         <td><span class="badge badge-info">${escapeH(stageLabel(q.status))}</span></td>
         <td style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openQuoteDetailModal('${escapeJs(q.id)}')">${showDecisionBtns ? '📄 عرض / تقييم' : '📄 عرض التفاصيل'}</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openQuoteDetailModal('${escapeJs(q.id)}')">${showDecisionBtns ? stTxt('viewEval') : stTxt('viewDetails')}</button>
           ${showDecisionBtns ? `
             <input id="trk-note-${escapeH(q.id)}" type="text" value="${escapeH(q.hotelNotes || '')}" placeholder="ملاحظة" style="max-width:120px;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">✅ قبول</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">⏸️ تأجيل</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.requestQuoteRevision('${escapeJs(q.id)}')">✏️ تعديل</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">❌ رفض</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">${stTxt('accept')}</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">${stTxt('defer')}</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.requestQuoteRevision('${escapeJs(q.id)}')">${stTxt('revise')}</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">${stTxt('reject')}</button>
           ` : ''}
-          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">${stTxt('print')}</button>
         </td>
       </tr>
     `;
@@ -2068,18 +2254,18 @@
         <td><span class="badge badge-info">${escapeH(stageLabel(r.status))}</span></td>
         <td style="display:flex;gap:6px;flex-wrap:wrap;">
           ${showCpDecision ? `
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">✅ قبول</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">⏸️ تأجيل</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">❌ رفض</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">${stTxt('accept')}</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">${stTxt('defer')}</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">${stTxt('reject')}</button>
           ` : ''}
-          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printCustomPartRequest('${escapeJs(r.id)}')">🖨️ طباعة</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printCustomPartRequest('${escapeJs(r.id)}')">${stTxt('print')}</button>
         </td>
       </tr>
     `;
     }).join('');
 
     const roleHint = isEngineerOnly()
-      ? `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);font-size:0.84rem;color:#93c5fd;">وضع المتابعة للمهندس: يمكنك إنشاء الطلبات ومتابعة حالتها وطباعتها هنا. قرار القبول أو الرفض أو التأجيل خاص بإدارة الفندق بعد موافقة المورد.</div>`
+      ? `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);font-size:0.84rem;color:#93c5fd;">${stTxt('engHint')}</div>`
       : '';
 
     body.innerHTML = `
@@ -2087,16 +2273,16 @@
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">${filterBtns}</div>
       <div style="overflow-x:auto;">
         <table class="quote-table">
-          <thead><tr><th>الرقم</th><th>الفندق</th><th>المورد</th><th>الإجمالي (15% VAT)</th><th>الحالة الحالية</th><th>إجراءات</th></tr></thead>
-          <tbody>${rows || '<tr><td colspan="6" style="color:var(--text-muted);">لا توجد عروض أسعار ضمن هذا التصنيف.</td></tr>'}</tbody>
+          <thead><tr><th>${stTxt('colRef')}</th><th>${stTxt('colHotel')}</th><th>${stTxt('colSupplier')}</th><th>${stTxt('colTotal')}</th><th>${stTxt('colStatus')}</th><th>${stTxt('colActions')}</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="6" style="color:var(--text-muted);">${stTxt('noQuotes')}</td></tr>`}</tbody>
         </table>
       </div>
       ${allHotelCustom.length ? `
-        <h4 style="margin:16px 0 8px;font-weight:800;">🧩 طلبات القطع غير المدرجة (${visibleCustom.length})</h4>
+        <h4 style="margin:16px 0 8px;font-weight:800;">${stTxt('customHeading')} (${visibleCustom.length})</h4>
         <div style="overflow-x:auto;">
           <table class="quote-table">
-            <thead><tr><th>الرقم</th><th>القطعة</th><th>المورد</th><th>الإجمالي (15% VAT)</th><th>الحالة</th><th>إجراءات</th></tr></thead>
-            <tbody>${customRows || '<tr><td colspan="6" style="color:var(--text-muted);">لا توجد طلبات قطع ضمن هذا التصنيف.</td></tr>'}</tbody>
+            <thead><tr><th>${stTxt('colRef')}</th><th>${stTxt('colPart')}</th><th>${stTxt('colSupplier')}</th><th>${stTxt('colTotal')}</th><th>${stTxt('colStatus')}</th><th>${stTxt('colActions')}</th></tr></thead>
+            <tbody>${customRows || `<tr><td colspan="6" style="color:var(--text-muted);">${stTxt('noCustom')}</td></tr>`}</tbody>
           </table>
         </div>
       ` : ''}
@@ -2299,7 +2485,7 @@
       m.innerHTML = `
         <div class="card" style="width:min(860px,100%);max-height:92vh;overflow:auto;padding:20px;background:#0f172a;color:#f8fafc;border-radius:14px;border:1px solid #334155;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;border-bottom:1px solid #334155;padding-bottom:10px;">
-            <h3 style="margin:0;font-weight:900;">📄 تفاصيل عرض السعر وطلب الشراء</h3>
+            <h3 id="quote-detail-title" style="margin:0;font-weight:900;">${stTxt('quoteDetailTitle')}</h3>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.closeModalEl('modal-quote-detail')">✕ إغلاق</button>
           </div>
           <div id="quote-detail-body"></div>
@@ -2340,17 +2526,17 @@
         <div><strong>رقم العرض:</strong> ${escapeH(q.id)}</div>
         <div><strong>الفندق:</strong> ${escapeH(q.hotelProfile?.hotelName || q.hotelId || '-')}</div>
         <div><strong>المورد:</strong> ${escapeH(q.supplierSnapshot?.companyName || '-')}</div>
-        <div><strong>العنوان الوطني للمورد:</strong> ${escapeH(q.supplierSnapshot?.nationalAddress || ((state.suppliers || []).find(s => String(s.id || '').toLowerCase() === String(q.supplierId || '').toLowerCase())?.nationalAddress) || '-')}</div>
+        <div><strong>${stTxt('natAddr')}</strong> ${escapeH(q.supplierSnapshot?.nationalAddress || ((state.suppliers || []).find(s => String(s.id || '').toLowerCase() === String(q.supplierId || '').toLowerCase())?.nationalAddress) || '-')}</div>
         <div><strong>الحالة:</strong> <span class="badge badge-info">${escapeH(statusLabel(q.status))}</span></div>
       </div>
       <div style="overflow-x:auto;margin-bottom:14px;">
         <table class="quote-table">
-          <thead><tr><th>#</th><th>الصنف</th><th>الرمز</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+          <thead><tr><th>#</th><th>${stTxt('colItem')}</th><th>${stTxt('colCode')}</th><th>${stTxt('colQty')}</th><th>${stTxt('colPrice')}</th><th>${stTxt('colTotal')}</th></tr></thead>
           <tbody>${rows || '<tr><td colspan="6">لا توجد بنود مفصلة</td></tr>'}</tbody>
         </table>
       </div>
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
-        <div><strong>ملاحظات الإدارة:</strong> ${escapeH(q.hotelNotes || '-')}</div>
+        <div><strong>${stTxt('mgrNotes')}</strong> ${escapeH(q.hotelNotes || '-')}</div>
         <div style="text-align:left;">
           <div>المجموع الفرعي: <strong>${fmtMoney(subtotal)}</strong></div>
           <div>ضريبة القيمة المضافة (15%): <strong>${fmtMoney(vat)}</strong></div>
@@ -2358,12 +2544,12 @@
         </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #334155;padding-top:12px;">
-        <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة طلب الشراء</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">${stTxt('printPO')}</button>
         ${showDecisionBtns ? `
-          <input id="qmodal-note-${escapeH(q.id)}" type="text" value="${escapeH(q.hotelNotes || '')}" placeholder="ملاحظة التقييم (قبول / رفض / تأجيل)" style="flex:1;min-width:200px;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuoteDetailBody('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">✅ قبول</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuoteDetailBody('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">⏸️ تأجيل</button>
-          <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuoteDetailBody('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">❌ رفض</button>
+          <input id="qmodal-note-${escapeH(q.id)}" type="text" value="${escapeH(q.hotelNotes || '')}" placeholder="${stTxt('notePh')}" style="flex:1;min-width:200px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuoteDetailBody('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">${stTxt('accept')}</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuoteDetailBody('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">${stTxt('defer')}</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuoteDetailBody('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">${stTxt('reject')}</button>
         ` : `
           <span style="font-size:0.84rem;color:#94a3b8;">
             ${isEngineerOnly()
@@ -2433,6 +2619,17 @@
     changeSupplierOwnPassword,
     setTrackerFilter,
     compressImageFile,
+    refreshLanguage: function () {
+      try { ensureFloatingSupplierFab(); } catch (_) {}
+      try { renderAdminSuppliersTab(); } catch (_) {}
+      try {
+        const qt = document.getElementById('quotes-tracker-title'); if (qt) qt.textContent = stTxt('quotesTitle');
+        const qdt = document.getElementById('quote-detail-title'); if (qdt) qdt.textContent = stTxt('quoteDetailTitle');
+        const trk = document.getElementById('modal-quotes-tracker');
+        if (trk && !trk.classList.contains('hidden')) renderQuotesTrackerBody();
+      } catch (_) {}
+      try { if (window.AlwateenSupply.updateQuotesHeaderBadge) window.AlwateenSupply.updateQuotesHeaderBadge(); } catch (_) {}
+    },
     renderPortal: renderSupplierPortal
   };
 
