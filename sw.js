@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alwateen-cmms-v34';
+const CACHE_NAME = 'alwateen-cmms-v35';
 const ASSETS = ["./", "./index.html", "./supplier-portal.html", "./css/styles.css", "./js/catalog-21.js", "./js/app.js", "./js/suppliers.js", "./manifest.json"];
 
 self.addEventListener('install', (e) => {

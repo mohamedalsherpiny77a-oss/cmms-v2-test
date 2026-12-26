@@ -2895,6 +2895,13 @@ function togglePasswordVisibility(inputId, btnEl) {
             <strong style="font-size:0.95rem;">${escapeHtml(r.title)}</strong>
           </div>
           <div style="font-size:0.86rem;color:#cbd5e1;">${escapeHtml(r.detail)}</div>
+          ${r.replacedPartTitle || r.resolutionSummary ? `
+            <div style="margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3);font-size:0.82rem;color:#a7f3d0;">
+              ${r.replacedPartTitle ? `<div style="font-weight:700;">🔩 ${escapeHtml(r.replacedPartTitle)}</div>` : ''}
+              ${r.resolutionSummary ? `<div>${escapeHtml(r.resolutionSummary)}</div>` : ''}
+              ${r.completedBy || r.completedAt ? `<div style="font-size:0.75rem;color:#6ee7b7;margin-top:2px;">${escapeHtml(r.completedBy || '')}${r.completedBy && r.completedAt ? ' • ' : ''}${escapeHtml(r.completedAt || '')}</div>` : ''}
+            </div>
+          ` : ''}
           <div style="font-size:0.76rem;color:var(--text-muted);margin-top:4px;">${t('reqBy')} ${escapeHtml(r.sender)} • ${escapeHtml(r.date)}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -3055,22 +3062,33 @@ function togglePasswordVisibility(inputId, btnEl) {
       }
     }
 
+    const completingLinked = Boolean(pendingCompletionReqId && pendingCompletionAssetId === asset.id);
+    const lowStockWarn = replacedInfo && replacedInfo.remaining <= 1 ? ' ⚠️ (مخزون منخفض!)' : '';
+    const replacedTitleText = replacedInfo ? `تم استبدال قطعة: ${replacedInfo.partName}${lowStockWarn}` : '';
+    const replacedSummaryText = replacedInfo
+      ? `تم خصم ${replacedInfo.deducted} | المتبقي بالمخزن: ${replacedInfo.remaining} | ملاحظة: ${details}`
+      : details;
+
     if (replacedInfo) {
       const hotel = state.hotels.find(h => h.id === asset.hotelId);
-      const lowStockWarn = replacedInfo.remaining <= 1 ? ' ⚠️ (مخزون منخفض!)' : '';
       const alertTitle = `🔩 تنبيه استبدال قطعة غيار — ${hotel ? hotel.name : ''}`;
       const alertBody = `${asset.name} (${asset.code}): تم استبدال ${replacedInfo.deducted} من (${replacedInfo.partName}) بواسطة ${tech} • المتبقي: ${replacedInfo.remaining}${lowStockWarn}`;
-      asset.requests = asset.requests || [];
-      asset.requests.unshift({
-        id: 'REQ-REP-' + Date.now(),
-        type: 'part',
-        title: `تنبيه استبدال قطعة: ${replacedInfo.partName}${lowStockWarn}`,
-        detail: `تم خصم ${replacedInfo.deducted} | المتبقي بالمخزن: ${replacedInfo.remaining} | ملاحظة: ${details}`,
-        sender: tech,
-        date: new Date().toLocaleString('ar-EG'),
-        status: 'pending'
-      });
       triggerSystemAlert(alertTitle, alertBody, 'rep-' + Date.now());
+      // Only add a standalone card if NOT completing an existing request; and mark it completed so no 'Execute' button appears!
+      if (!completingLinked) {
+        asset.requests = asset.requests || [];
+        asset.requests.unshift({
+          id: 'REQ-REP-' + Date.now(),
+          type: 'part',
+          title: `استبدال قطعة غيار: ${replacedInfo.partName}${lowStockWarn}`,
+          detail: replacedSummaryText,
+          sender: tech,
+          date: new Date().toLocaleString('ar-EG'),
+          status: 'completed',
+          completedAt: new Date().toLocaleString('ar-SA'),
+          completedBy: tech
+        });
+      }
     }
 
     const newLogId = 'LOG-' + Date.now();
@@ -3080,17 +3098,19 @@ function togglePasswordVisibility(inputId, btnEl) {
       tech,
       type,
       details: details + stockMsg,
-      linkedRequestId: (pendingCompletionAssetId === asset.id && pendingCompletionReqId) ? pendingCompletionReqId : '',
+      linkedRequestId: completingLinked ? pendingCompletionReqId : '',
       date: new Date().toISOString().split('T')[0]
     });
     let completedLinkedReq = false;
-    if (pendingCompletionReqId && pendingCompletionAssetId === asset.id) {
+    if (completingLinked) {
       const targetReq = (asset.requests || []).find(r => r.id === pendingCompletionReqId);
       if (targetReq) {
         targetReq.status = 'completed';
         targetReq.completedAt = new Date().toLocaleString('ar-SA');
         targetReq.completedBy = tech;
         targetReq.completedLogId = newLogId;
+        if (replacedInfo) targetReq.replacedPartTitle = replacedTitleText;
+        targetReq.resolutionSummary = replacedSummaryText;
         completedLinkedReq = true;
       }
       pendingCompletionReqId = null;
