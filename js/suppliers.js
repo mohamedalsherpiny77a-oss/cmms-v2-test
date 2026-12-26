@@ -92,9 +92,26 @@
     return r === 'admin' || r === 'company_admin' || r === 'super_admin';
   }
 
-  function isHotelOrEngineerRole() {
+  function isHotelManagerOnly() {
     const r = getRoleSafe();
-    return r === 'hotel_admin' || r === 'hotel_manager' || r === 'manager' || r === 'engineer' || r === 'responsible' || r === 'supervisor';
+    return r === 'hotel_admin' || r === 'hotel_manager' || r === 'manager';
+  }
+
+  function isEngineerOnly() {
+    const r = getRoleSafe();
+    return r === 'engineer' || r === 'responsible' || r === 'supervisor';
+  }
+
+  function isHotelOrEngineerRole() {
+    return isHotelManagerOnly() || isEngineerOnly();
+  }
+
+  function canDecideQuotes() {
+    return isAdminRole() || isHotelManagerOnly();
+  }
+
+  function canHotelDecideStatus(st) {
+    return st === 'pending_hotel_approval' || st === 'quoted' || st === 'pending_hotel' || st === 'deferred';
   }
 
   function canAccessSupplierPricing() {
@@ -302,9 +319,10 @@
       pending_supplier: 'بانتظار مراجعة المورد',
       pending_hotel_approval: 'بانتظار اعتماد الفندق',
       pending_hotel: 'بانتظار اعتماد الفندق',
-      approved_for_execution: 'معتمد - قيد التنفيذ من المورد',
+      approved_for_execution: 'مقبول - بانتظار بدء التنفيذ من المورد',
+      in_progress: 'تحت التنفيذ والتجهيز',
       deferred: 'مؤجل للمراجعة',
-      executed: 'تم التوريد والتنفيذ',
+      executed: 'تم التوريد',
       closed: 'مغلق بعد التوريد',
       rejected: 'مرفوض',
       pending: 'بانتظار المورد',
@@ -449,7 +467,10 @@
       document.body.appendChild(fab);
     }
 
-    const show = canAccessSupplierPricing();
+    const loginView = document.getElementById('view-app-login');
+    const welcomeView = document.getElementById('view-welcome');
+    const onAuthScreen = (loginView && !loginView.classList.contains('hidden')) || (welcomeView && !welcomeView.classList.contains('hidden'));
+    const show = canAccessSupplierPricing() && !onAuthScreen;
     if (!show) {
       fab.style.display = 'none';
       return;
@@ -876,16 +897,36 @@
 
   function hotelApproveQuote(quoteId) {
     if (typeof state === 'undefined') return;
+    if (!canDecideQuotes()) {
+      if (typeof showToast === 'function') showToast('صلاحية قبول عروض الأسعار خاصة بإدارة الفندق وإدارة الشركة فقط');
+      return;
+    }
     ensureSupplyState(state);
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
+    if (!isAdminRole() && !canHotelDecideStatus(q.status)) {
+      if (typeof showToast === 'function') showToast('لا يمكن تقييم الطلب قبل مراجعة وموافقة المورد أولًا');
+      return;
+    }
     const noteEl = document.getElementById('qmodal-note-' + quoteId) || document.getElementById('trk-note-' + quoteId) || document.getElementById('hotel-quote-note-' + quoteId);
     if (noteEl) q.hotelNotes = noteEl.value.trim();
     q.status = 'approved_for_execution';
     q.hotelApprovedAt = new Date().toISOString();
     persistSupplyState(q);
     refreshAllSupplyViews();
-    if (typeof showToast === 'function') showToast('تم اعتماد الطلب وإعادته للمورد للتنفيذ');
+    if (typeof showToast === 'function') showToast('تم قبول الطلب وإعادته للمورد للتنفيذ والتوريد');
+  }
+
+  function supplierMarkInProgress(quoteId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
+    if (!q) return;
+    q.status = 'in_progress';
+    q.inProgressAt = new Date().toISOString();
+    persistSupplyState(q);
+    refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم تحديث الحالة إلى: تحت التنفيذ');
   }
 
   function supplierMarkExecuted(quoteId) {
@@ -897,16 +938,23 @@
     q.executedAt = new Date().toISOString();
     persistSupplyState(q);
     refreshAllSupplyViews();
-    if (typeof showToast === 'function') showToast('تم تسجيل تنفيذ الطلب');
+    if (typeof showToast === 'function') showToast('تم تسجيل توريد الطلب');
   }
-
 
   function deferQuote(quoteId) {
     if (typeof state === 'undefined') return;
+    if (!canDecideQuotes()) {
+      if (typeof showToast === 'function') showToast('صلاحية تأجيل عروض الأسعار خاصة بإدارة الفندق وإدارة الشركة فقط');
+      return;
+    }
     ensureSupplyState(state);
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
-    const noteEl = document.getElementById('hotel-quote-note-' + quoteId) || document.getElementById('trk-note-' + quoteId) || document.getElementById('qmodal-note-' + quoteId);
+    if (!isAdminRole() && !canHotelDecideStatus(q.status)) {
+      if (typeof showToast === 'function') showToast('لا يمكن تأجيل الطلب قبل مراجعة وموافقة المورد أولًا');
+      return;
+    }
+    const noteEl = document.getElementById('qmodal-note-' + quoteId) || document.getElementById('trk-note-' + quoteId) || document.getElementById('hotel-quote-note-' + quoteId);
     if (noteEl && noteEl.value.trim()) q.hotelNotes = noteEl.value.trim();
     q.status = 'deferred';
     q.deferredAt = new Date().toISOString();
@@ -917,9 +965,17 @@
 
   function rejectQuote(quoteId) {
     if (typeof state === 'undefined') return;
+    if (!canDecideQuotes() && !getActiveSupplierSession()) {
+      if (typeof showToast === 'function') showToast('صلاحية رفض عروض الأسعار خاصة بإدارة الفندق وإدارة الشركة فقط');
+      return;
+    }
     ensureSupplyState(state);
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
+    if (!isAdminRole() && !getActiveSupplierSession() && !canHotelDecideStatus(q.status)) {
+      if (typeof showToast === 'function') showToast('لا يمكن رفض الطلب قبل مراجعة وموافقة المورد أولًا');
+      return;
+    }
     const noteEl = document.getElementById('qmodal-note-' + quoteId) || document.getElementById('trk-note-' + quoteId) || document.getElementById('hotel-quote-note-' + quoteId);
     if (noteEl && noteEl.value.trim()) q.hotelNotes = noteEl.value.trim();
     q.status = 'rejected';
@@ -1048,13 +1104,68 @@
 
   function hotelApproveCustomPart(reqId) {
     if (typeof state === 'undefined') return;
+    if (!canDecideQuotes()) {
+      if (typeof showToast === 'function') showToast('صلاحية قبول طلبات القطع خاصة بإدارة الفندق وإدارة الشركة فقط');
+      return;
+    }
     ensureSupplyState(state);
     const r = (state.customPartRequests || []).find(x => x.id === reqId);
     if (!r) return;
+    if (!isAdminRole() && !canHotelDecideStatus(r.status)) {
+      if (typeof showToast === 'function') showToast('لا يمكن تقييم الطلب قبل تسعير المورد وموافقته أولًا');
+      return;
+    }
     r.status = 'approved_for_execution';
+    r.hotelApprovedAt = new Date().toISOString();
     persistSupplyState(null, r);
     refreshAllSupplyViews();
-    if (typeof showToast === 'function') showToast('تم اعتماد القطعة وإعادتها للمورد للتنفيذ');
+    if (typeof showToast === 'function') showToast('تم قبول الطلب وإعادته للمورد للتنفيذ والتوريد');
+  }
+
+  function deferCustomPart(reqId) {
+    if (typeof state === 'undefined') return;
+    if (!canDecideQuotes()) {
+      if (typeof showToast === 'function') showToast('صلاحية التأجيل خاصة بإدارة الفندق وإدارة الشركة فقط');
+      return;
+    }
+    ensureSupplyState(state);
+    const r = (state.customPartRequests || []).find(x => x.id === reqId);
+    if (!r) return;
+    if (!isAdminRole() && !canHotelDecideStatus(r.status)) return;
+    r.status = 'deferred';
+    r.deferredAt = new Date().toISOString();
+    persistSupplyState(null, r);
+    refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم تأجيل طلب القطعة للمراجعة');
+  }
+
+  function rejectCustomPart(reqId) {
+    if (typeof state === 'undefined') return;
+    if (!canDecideQuotes() && !getActiveSupplierSession()) {
+      if (typeof showToast === 'function') showToast('صلاحية الرفض خاصة بإدارة الفندق وإدارة الشركة فقط');
+      return;
+    }
+    ensureSupplyState(state);
+    const r = (state.customPartRequests || []).find(x => x.id === reqId);
+    if (!r) return;
+    if (!isAdminRole() && !getActiveSupplierSession() && !canHotelDecideStatus(r.status)) return;
+    r.status = 'rejected';
+    r.rejectedAt = new Date().toISOString();
+    persistSupplyState(null, r);
+    refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم رفض طلب القطعة');
+  }
+
+  function supplierInProgressCustomPart(reqId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const r = (state.customPartRequests || []).find(x => x.id === reqId);
+    if (!r) return;
+    r.status = 'in_progress';
+    r.inProgressAt = new Date().toISOString();
+    persistSupplyState(null, r);
+    refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم تحديث الحالة إلى: تحت التنفيذ');
   }
 
   function supplierExecuteCustomPart(reqId) {
@@ -1063,8 +1174,10 @@
     const r = (state.customPartRequests || []).find(x => x.id === reqId);
     if (!r) return;
     r.status = 'executed';
+    r.executedAt = new Date().toISOString();
     persistSupplyState(null, r);
     refreshAllSupplyViews();
+    if (typeof showToast === 'function') showToast('تم تسجيل توريد القطعة');
   }
 
   function printQuote(quoteId) {
@@ -1259,106 +1372,10 @@
   }
 
   function renderHotelEngineerSupplyPanel() {
-    if (typeof state === 'undefined') return;
-    ensureSupplyState(state);
-    if (!isHotelOrEngineerRole()) { const p = document.getElementById('alwateen-hotel-supply-panel'); if (p) p.remove(); return; }
-
-    const hKey = getHotelKey();
-    const myQuotes = (state.supplierQuotes || []).filter(q => isAdminRole() || !q.hotelId || String(q.hotelId).trim().toLowerCase() === String(hKey).trim().toLowerCase());
-    const myCustom = (state.customPartRequests || []).filter(r => isAdminRole() || !r.hotelId || String(r.hotelId).trim().toLowerCase() === String(hKey).trim().toLowerCase());
-    const cartCount = (state.supplierCart || []).reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
-
-    const adminView = document.getElementById('view-admin');
-    if (adminView && !adminView.classList.contains('hidden')) {
-      const existing = document.getElementById('alwateen-hotel-supply-panel');
-      if (existing) existing.remove();
-      return;
-    }
-
-    const loginView = document.getElementById('view-app-login');
-    const welcomeView = document.getElementById('view-welcome');
-    if ((loginView && !loginView.classList.contains('hidden')) || (welcomeView && !welcomeView.classList.contains('hidden'))) {
-      const existing = document.getElementById('alwateen-hotel-supply-panel');
-      if (existing) existing.remove();
-      return;
-    }
-
-    const host =
-      document.getElementById('hotel-workspace') ||
-      document.getElementById('engineer-workspace') ||
-      document.getElementById('view-sections') ||
-      document.getElementById('view-machine') ||
-      document.querySelector('main.container') ||
-      document.getElementById('main-content');
-
-    if (!host) return;
-
-    let panel = document.getElementById('alwateen-hotel-supply-panel');
-    if (!panel) {
-      panel = document.createElement('div');
-      panel.id = 'alwateen-hotel-supply-panel';
-      panel.className = 'card';
-      panel.style.cssText = 'padding:16px;margin:16px 0;border:1px solid var(--border);border-radius:12px;';
-      const hdr = host.querySelector('.topbar, header, .app-header'); if (hdr && hdr.nextSibling) { host.insertBefore(panel, hdr.nextSibling); } else { host.appendChild(panel); }
-    }
-
-    const quotesRows = myQuotes.slice(0, 10).map(q => `
-      <tr>
-        <td><strong>${escapeH(q.id)}</strong></td>
-        <td>${escapeH(q.supplierSnapshot?.companyName || '')}</td>
-        <td>${fmtMoney(q.totalWithVat)}</td>
-        <td><span class="badge badge-info">${escapeH(statusLabel(q.status))}</span></td>
-        <td style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${q.status === 'pending_hotel_approval' || q.status === 'quoted' ? `
-            <input id="hotel-quote-note-${escapeH(q.id)}" type="text" placeholder="ملاحظة اعتماد الفندق" style="max-width:150px;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}')">✔ اعتماد وإرسال للتنفيذ</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}')">رفض</button>
-          ` : ''}
-          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openQuoteDetailModal('${escapeJs(q.id)}')">📄 فتح / تقييم</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة</button>
-        </td>
-      </tr>
-    `).join('');
-
-    const customRows = myCustom.slice(0, 10).map(r => `
-      <tr>
-        <td><strong>${escapeH(r.id)}</strong></td>
-        <td>${escapeH(r.supplierName)}</td>
-        <td>${escapeH(r.partName)} <code>${escapeH(r.partNumber)}</code></td>
-        <td>${r.quotedPrice ? fmtMoney(r.quotedTotalWithVat || r.quotedPrice) : 'بانتظار التسعير'}</td>
-        <td><span class="badge badge-info">${escapeH(statusLabel(r.status))}</span></td>
-        <td>
-          ${r.status === 'pending_hotel_approval' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}')">✔ اعتماد للتنفيذ</button>` : '—'}
-        </td>
-      </tr>
-    `).join('');
-
-    panel.innerHTML = `
-      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">
-        <div>
-          <h3 style="margin:0;font-weight:900;">🛒 الموردون وطلبات عروض الأسعار (شامل 15% VAT)</h3>
-          <div style="font-size:0.82rem;color:var(--text-muted);">اطلب قطع الغيار، اعتمد عروض الأسعار بعد مراجعة المورد، أو اطلب قطعة غير مدرجة بصورتها وصورة بيانات المعدة.</div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openMarketplace()">🏪 سوق الموردين</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.openCart()">🧺 السلة (${cartCount})</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.openCustomPartModal()">🧩 طلب قطعة غير مدرجة</button>
-        </div>
-      </div>
-      <div style="overflow-x:auto;">
-        <table class="quote-table">
-          <thead><tr><th>رقم الطلب</th><th>المورد</th><th>الإجمالي (15% VAT)</th><th>الحالة</th><th>الإجراء</th></tr></thead>
-          <tbody>${quotesRows || '<tr><td colspan="5" style="color:var(--text-muted);">لا توجد طلبات عروض أسعار بعد.</td></tr>'}</tbody>
-        </table>
-      </div>
-      <h4 style="margin:14px 0 8px;font-weight:800;">طلبات القطع غير المدرجة (${myCustom.length})</h4>
-      <div style="overflow-x:auto;">
-        <table class="quote-table">
-          <thead><tr><th>الرقم</th><th>المورد</th><th>القطعة</th><th>التسعير</th><th>الحالة</th><th>اعتماد</th></tr></thead>
-          <tbody>${customRows || '<tr><td colspan="6" style="color:var(--text-muted);">لا توجد طلبات قطع غير مدرجة.</td></tr>'}</tbody>
-        </table>
-      </div>
-    `;
+    // Keep hotel/engineer sections page clean without the cluttered inline quotes table.
+    // All quotes tracking, evaluation, and printing are accessed via the header 'عروض الأسعار' button.
+    const existing = document.getElementById('alwateen-hotel-supply-panel');
+    if (existing) existing.remove();
   }
 
   function renderAdminSuppliersTab() {
@@ -1436,6 +1453,7 @@
           <div><strong>${escapeH(q.id)}</strong> — الفندق: ${escapeH(q.hotelProfile?.hotelName || '')} → المورد: ${escapeH(q.supplierSnapshot?.companyName || '')}</div>
           <div style="display:flex;gap:6px;align-items:center;">
             <span class="badge badge-info">${escapeH(statusLabel(q.status))}</span>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openQuoteDetailModal('${escapeJs(q.id)}')">📄 عرض / تحكم</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة</button>
           </div>
         </div>
@@ -1652,7 +1670,14 @@
                 <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}')">رفض</button>
               ` : ''}
               ${q.status === 'approved_for_execution' ? `
-                <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierMarkExecuted('${escapeJs(q.id)}')">🚀 بدء / تأكيد التنفيذ</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.supplierMarkInProgress('${escapeJs(q.id)}')">⏳ تحت التنفيذ</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierMarkExecuted('${escapeJs(q.id)}')">📦 تم التوريد</button>
+              ` : ''}
+              ${q.status === 'in_progress' ? `
+                <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierMarkExecuted('${escapeJs(q.id)}')">📦 تم التوريد</button>
+              ` : ''}
+              ${q.status === 'executed' ? `
+                <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.supplierCloseQuote('${escapeJs(q.id)}')">🔒 إغلاق الطلب</button>
               ` : ''}
             </div>
           </div>
@@ -1673,7 +1698,8 @@
               <input id="cp-price-${escapeH(r.id)}" type="number" step="0.01" value="${Number(r.quotedPrice) || 0}" placeholder="سعر الوحدة" style="max-width:130px;">
               <input id="cp-sup-note-${escapeH(r.id)}" type="text" value="${escapeH(r.supplierNotes || '')}" placeholder="ملاحظة المورد" style="flex:1;min-width:180px;">
               ${r.status === 'pending_supplier' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierQuoteCustomPart('${escapeJs(r.id)}')">✔ إرسال السعر للفندق</button>` : ''}
-              ${r.status === 'approved_for_execution' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierExecuteCustomPart('${escapeJs(r.id)}')">🚀 تأكيد التنفيذ</button>` : ''}
+              ${r.status === 'approved_for_execution' ? `<button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.supplierInProgressCustomPart('${escapeJs(r.id)}')">⏳ تحت التنفيذ</button><button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierExecuteCustomPart('${escapeJs(r.id)}')">📦 تم التوريد</button>` : ''}
+              ${r.status === 'in_progress' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.supplierExecuteCustomPart('${escapeJs(r.id)}')">📦 تم التوريد</button>` : ''}
             </div>
           </div>
         `).join('') || '<div style="color:var(--text-muted);">لا توجد طلبات قطع غير مدرجة.</div>'}
@@ -1791,26 +1817,28 @@
     if (!body || typeof state === 'undefined') return;
     ensureSupplyState(state);
     const stageLabel = (st) => ({
-      pending_supplier: 'عند المورد (بانتظار التسعير/المراجعة)',
+      pending_supplier: 'عند المورد (بانتظار مراجعة وقبول المورد)',
       pending_hotel_approval: 'عند إدارة الفندق (بانتظار القبول/الرفض/التأجيل)',
       pending_hotel: 'عند إدارة الفندق (بانتظار القبول/الرفض/التأجيل)',
       quoted: 'عند إدارة الفندق (بانتظار القبول/الرفض/التأجيل)',
-      approved_for_execution: 'مقبول — جاري الشحن والتوصيل',
-      deferred: 'مؤجل للمراجعة',
-      executed: 'تم التوريد والتنفيذ',
+      approved_for_execution: 'مقبول — بانتظار تنفيذ المورد',
+      in_progress: 'تحت التنفيذ والتجهيز عند المورد',
+      deferred: 'مؤجل للمراجعة من إدارة الفندق',
+      executed: 'تم التوريد',
       closed: 'مغلق بعد التوريد',
       rejected: 'مرفوض'
     })[st] || statusLabel(st);
 
-    const canDecide = isHotelOrEngineerRole() || isAdminRole();
+    const canDecide = canDecideQuotes();
+    const isAdmin = isAdminRole();
     const hKey = String(getHotelKey() || '').trim().toLowerCase();
     const allHotelQuotes = (state.supplierQuotes || []).filter(q => {
-      if (isAdminRole()) return true;
+      if (isAdmin) return true;
       const qHotel = String(q.hotelId || '').trim().toLowerCase();
       return !qHotel || (hKey && qHotel === hKey);
     });
     const allHotelCustom = (state.customPartRequests || []).filter(r => {
-      if (isAdminRole()) return true;
+      if (isAdmin) return true;
       const rHotel = String(r.hotelId || '').trim().toLowerCase();
       return !rHotel || (hKey && rHotel === hKey);
     });
@@ -1819,7 +1847,7 @@
       if (_trackerFilter === 'ALL') return true;
       if (_trackerFilter === 'PENDING') return st === 'pending_hotel_approval' || st === 'quoted' || st === 'pending_hotel';
       if (_trackerFilter === 'SUPPLIER') return st === 'pending_supplier' || st === 'pending';
-      if (_trackerFilter === 'APPROVED') return st === 'approved_for_execution';
+      if (_trackerFilter === 'APPROVED') return st === 'approved_for_execution' || st === 'in_progress';
       if (_trackerFilter === 'DEFERRED') return st === 'deferred';
       if (_trackerFilter === 'REJECTED') return st === 'rejected';
       if (_trackerFilter === 'DONE') return st === 'executed' || st === 'closed';
@@ -1838,16 +1866,16 @@
 
     const filterBtns = [
       ['ALL', 'الكل (' + allHotelQuotes.length + ')'],
-      ['PENDING', 'بانتظار التقييم (' + countOf('PENDING') + ')'],
       ['SUPPLIER', 'عند المورد (' + countOf('SUPPLIER') + ')'],
-      ['APPROVED', 'مقبولة (' + countOf('APPROVED') + ')'],
+      ['PENDING', 'بانتظار إدارة الفندق (' + countOf('PENDING') + ')'],
+      ['APPROVED', 'مقبولة / قيد التنفيذ (' + countOf('APPROVED') + ')'],
       ['DEFERRED', 'مؤجلة (' + countOf('DEFERRED') + ')'],
       ['REJECTED', 'مرفوضة (' + countOf('REJECTED') + ')'],
-      ['DONE', 'سابقة/مغلقة (' + countOf('DONE') + ')']
+      ['DONE', 'تم التوريد/مغلقة (' + countOf('DONE') + ')']
     ].map(([k, lbl]) => `<button type="button" class="btn ${_trackerFilter === k ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="window.AlwateenSupply.setTrackerFilter('${k}')">${lbl}</button>`).join('');
 
     const rows = visibleQuotes.map(q => {
-      const isPendingDecision = q.status === 'pending_hotel_approval' || q.status === 'quoted' || q.status === 'pending_hotel' || q.status === 'deferred';
+      const showDecisionBtns = canDecide && (isAdmin || canHotelDecideStatus(q.status));
       return `
       <tr>
         <td><strong>${escapeH(q.id)}</strong></td>
@@ -1856,8 +1884,8 @@
         <td>${fmtMoney(q.totalWithVat)}</td>
         <td><span class="badge badge-info">${escapeH(stageLabel(q.status))}</span></td>
         <td style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openQuoteDetailModal('${escapeJs(q.id)}')">📄 عرض / تقييم</button>
-          ${canDecide && isPendingDecision ? `
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.openQuoteDetailModal('${escapeJs(q.id)}')">${showDecisionBtns ? '📄 عرض / تقييم' : '📄 عرض التفاصيل'}</button>
+          ${showDecisionBtns ? `
             <input id="trk-note-${escapeH(q.id)}" type="text" value="${escapeH(q.hotelNotes || '')}" placeholder="ملاحظة" style="max-width:120px;">
             <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">✅ قبول</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">⏸️ تأجيل</button>
@@ -1870,7 +1898,9 @@
     `;
     }).join('');
 
-    const customRows = visibleCustom.map(r => `
+    const customRows = visibleCustom.map(r => {
+      const showCpDecision = canDecide && (isAdmin || canHotelDecideStatus(r.status));
+      return `
       <tr>
         <td><strong>${escapeH(r.id)}</strong></td>
         <td>${escapeH(r.partName || '')} <span style="font-size:0.78rem;color:var(--text-muted);">(${escapeH(r.partNumber || '')})</span></td>
@@ -1878,13 +1908,23 @@
         <td>${r.quotedPrice ? fmtMoney(r.quotedTotalWithVat || (Number(r.quotedPrice) * (Number(r.qty) || 1) * (1 + VAT_RATE))) : 'بانتظار التسعير'}</td>
         <td><span class="badge badge-info">${escapeH(stageLabel(r.status))}</span></td>
         <td style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${canDecide && r.status === 'pending_hotel_approval' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">✅ قبول</button>` : ''}
+          ${showCpDecision ? `
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">✅ قبول</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">⏸️ تأجيل</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectCustomPart('${escapeJs(r.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">❌ رفض</button>
+          ` : ''}
           <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printCustomPartRequest('${escapeJs(r.id)}')">🖨️ طباعة</button>
         </td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
+
+    const roleHint = isEngineerOnly()
+      ? `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);font-size:0.84rem;color:#93c5fd;">وضع المتابعة للمهندس: يمكنك إنشاء الطلبات ومتابعة حالتها وطباعتها هنا. قرار القبول أو الرفض أو التأجيل خاص بإدارة الفندق بعد موافقة المورد.</div>`
+      : '';
 
     body.innerHTML = `
+      ${roleHint}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">${filterBtns}</div>
       <div style="overflow-x:auto;">
         <table class="quote-table">
@@ -1906,9 +1946,17 @@
 
   function requestQuoteRevision(quoteId) {
     if (typeof state === 'undefined') return;
+    if (!canDecideQuotes()) {
+      if (typeof showToast === 'function') showToast('صلاحية طلب التعديل خاصة بإدارة الفندق وإدارة الشركة فقط');
+      return;
+    }
     ensureSupplyState(state);
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
+    if (!isAdminRole() && !canHotelDecideStatus(q.status)) {
+      if (typeof showToast === 'function') showToast('لا يمكن طلب تعديل قبل مراجعة المورد أولًا');
+      return;
+    }
     const note = (document.getElementById('trk-note-' + quoteId)?.value || '').trim() || 'مطلوب تعديل الأسعار أو الكميات';
     q.hotelNotes = note;
     q.status = 'pending_supplier';
@@ -2106,13 +2154,13 @@
     if (!body || typeof state === 'undefined') return;
     const q = (state.supplierQuotes || []).find(x => x.id === quoteId);
     if (!q) return;
-    const canDecide = isHotelOrEngineerRole() || isAdminRole();
+    const showDecisionBtns = canDecideQuotes() && (isAdminRole() || canHotelDecideStatus(q.status));
     const items = Array.isArray(q.items) ? q.items : [];
     const rows = items.map((it, idx) => `
       <tr>
         <td>${idx + 1}</td>
         <td>${escapeH(it.partName || it.name || '')}</td>
-        <td>${escapeH(it.partNumber || it.sku || '-')}</td>
+        <td>${escapeH(it.code || it.partNumber || it.sku || '-')}</td>
         <td>${Number(it.qty || 1)}</td>
         <td>${fmtMoney(it.unitPrice || it.price || 0)}</td>
         <td>${fmtMoney((Number(it.qty || 1)) * (Number(it.unitPrice || it.price || 0)))}</td>
@@ -2147,12 +2195,20 @@
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #334155;padding-top:12px;">
         <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.printQuote('${escapeJs(q.id)}')">🖨️ طباعة طلب الشراء</button>
-        ${canDecide ? `
+        ${showDecisionBtns ? `
           <input id="qmodal-note-${escapeH(q.id)}" type="text" value="${escapeH(q.hotelNotes || '')}" placeholder="ملاحظة التقييم (قبول / رفض / تأجيل)" style="flex:1;min-width:200px;">
           <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.hotelApproveQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuoteDetailBody('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">✅ قبول</button>
           <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.deferQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuoteDetailBody('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">⏸️ تأجيل</button>
           <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.rejectQuote('${escapeJs(q.id)}');window.AlwateenSupply.renderQuoteDetailBody('${escapeJs(q.id)}');window.AlwateenSupply.renderQuotesTrackerBody();">❌ رفض</button>
-        ` : ''}
+        ` : `
+          <span style="font-size:0.84rem;color:#94a3b8;">
+            ${isEngineerOnly()
+              ? 'صلاحيتك متابعة الطلب وطباعته فقط — التقييم (قبول / تأجيل / رفض) خاص بإدارة الفندق بعد موافقة المورد.'
+              : (q.status === 'pending_supplier'
+                  ? 'الطلب بانتظار مراجعة وموافقة المورد أولًا، وبعدها ستظهر أزرار القبول أو التأجيل أو الرفض لإدارة الفندق.'
+                  : 'تم اتخاذ قرار نهائي على هذا الطلب أو إغلاقه.')}
+          </span>
+        `}
       </div>
     `;
   }
@@ -2169,7 +2225,11 @@
     submitQuoteRequests,
     supplierApproveQuote,
     hotelApproveQuote,
+    supplierMarkInProgress,
     supplierMarkExecuted,
+    deferCustomPart,
+    rejectCustomPart,
+    supplierInProgressCustomPart,
     rejectQuote,
     openCustomPartModal,
     submitCustomPartRequest,
@@ -2275,14 +2335,14 @@
       const qHotel = String(q.hotelId || '').trim().toLowerCase();
       const sameHotel = isAdminLocal() || (qHotel && hKey && qHotel === hKey);
       if (!sameHotel) return;
-      if (q.status === 'pending_hotel_approval' || q.status === 'quoted') {
+      if (q.status === 'pending_hotel_approval' || q.status === 'quoted' || q.status === 'pending_hotel') {
         out.push({
-          title: 'عرض سعر جاهز للاعتماد (' + q.id + ')',
+          title: 'عرض سعر جاهز لتقييم إدارة الفندق (' + q.id + ')',
           subtitle: (q.supplierSnapshot && q.supplierSnapshot.companyName ? q.supplierSnapshot.companyName : '') + ' • ' + fmtLocal(q.totalWithVat)
         });
-      } else if (q.status === 'approved_for_execution' && (role === 'engineer' || role === 'responsible' || isAdminLocal())) {
+      } else if ((q.status === 'approved_for_execution' || q.status === 'in_progress') && (role === 'engineer' || role === 'responsible' || role === 'supervisor' || isAdminLocal())) {
         out.push({
-          title: 'تمت الموافقة - جاري الشحن والتوصيل (' + q.id + ')',
+          title: (q.status === 'in_progress' ? 'تحت التنفيذ عند المورد (' : 'مقبول بانتظار تنفيذ المورد (') + q.id + ')',
           subtitle: (q.supplierSnapshot && q.supplierSnapshot.companyName ? q.supplierSnapshot.companyName : '')
         });
       }

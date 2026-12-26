@@ -55,7 +55,8 @@
           pending_hotel_approval: 'بانتظار اعتماد الفندق',
           pending_hotel: 'بانتظار اعتماد الفندق',
           quoted: 'بانتظار اعتماد الفندق',
-          approved_for_execution: 'تمت موافقة الفندق - جاري الشحن والتوصيل',
+          approved_for_execution: 'تمت موافقة إدارة الفندق - بانتظار التنفيذ',
+          in_progress: 'تحت التنفيذ والتجهيز',
           deferred: 'مؤجل للمراجعة',
           executed: 'تم التوريد',
           closed: 'مغلق بعد التوريد',
@@ -305,12 +306,28 @@
           q.supplierApprovedAt = new Date().toISOString();
           saveState(st); render();
         },
+        markInProgress(qId) {
+          if (!ensureStillAuthorized()) return;
+          const q = st.supplierQuotes.find(x => x.id === qId);
+          if (!q) return;
+          q.status = 'in_progress';
+          q.inProgressAt = new Date().toISOString();
+          saveState(st); render();
+        },
         markExecuted(qId) {
           if (!ensureStillAuthorized()) return;
           const q = st.supplierQuotes.find(x => x.id === qId);
           if (!q) return;
           q.status = 'executed';
           q.executedAt = new Date().toISOString();
+          saveState(st); render();
+        },
+        rejectQuote(qId) {
+          if (!ensureStillAuthorized()) return;
+          const q = st.supplierQuotes.find(x => x.id === qId);
+          if (!q) return;
+          q.status = 'rejected';
+          q.rejectedAt = new Date().toISOString();
           saveState(st); render();
         },
         closeQuote(qId) {
@@ -331,11 +348,28 @@
           r.status = 'pending_hotel_approval';
           saveState(st); render();
         },
+        inProgressCustom(rId) {
+          if (!ensureStillAuthorized()) return;
+          const r = st.customPartRequests.find(x => x.id === rId);
+          if (!r) return;
+          r.status = 'in_progress';
+          r.inProgressAt = new Date().toISOString();
+          saveState(st); render();
+        },
         execCustom(rId) {
           if (!ensureStillAuthorized()) return;
           const r = st.customPartRequests.find(x => x.id === rId);
           if (!r) return;
           r.status = 'executed';
+          r.executedAt = new Date().toISOString();
+          saveState(st); render();
+        },
+        rejectCustom(rId) {
+          if (!ensureStillAuthorized()) return;
+          const r = st.customPartRequests.find(x => x.id === rId);
+          if (!r) return;
+          r.status = 'rejected';
+          r.rejectedAt = new Date().toISOString();
           saveState(st); render();
         },
         closeCustom(rId) {
@@ -684,8 +718,9 @@
                   (q.items||[]).map((it, idx) => '<tr><td>' + esc(it.name) + '</td><td>' + (it.qty||1) + '</td><td><input type="number" step="0.01" data-qp="' + esc(q.id) + '" data-idx="' + idx + '" value="' + (it.price||0) + '" /></td></tr>').join('') +
                 '</tbody></table>' +
                 '<div class="form-grid">' +
-                  (q.status === 'pending_supplier' ? '<button class="btn btn-primary" onclick="portalActions.approveQuote(\'' + esc(q.id) + '\')">✔ موافقة وإرسال للفندق</button>' : '') +
-                  (q.status === 'approved_for_execution' ? '<button class="btn btn-primary" onclick="portalActions.markExecuted(\'' + esc(q.id) + '\')">🚀 تأكيد التوريد</button>' : '') +
+                  (q.status === 'pending_supplier' ? '<button class="btn btn-primary" onclick="portalActions.approveQuote(\'' + esc(q.id) + '\')">✔ قبول وإرسال لإدارة الفندق</button><button class="btn btn-danger" onclick="portalActions.rejectQuote(\'' + esc(q.id) + '\')">❌ رفض</button>' : '') +
+                  (q.status === 'approved_for_execution' ? '<button class="btn btn-outline" onclick="portalActions.markInProgress(\'' + esc(q.id) + '\')">⏳ تحت التنفيذ</button><button class="btn btn-primary" onclick="portalActions.markExecuted(\'' + esc(q.id) + '\')">📦 تم التوريد</button>' : '') +
+                  (q.status === 'in_progress' ? '<button class="btn btn-primary" onclick="portalActions.markExecuted(\'' + esc(q.id) + '\')">📦 تم التوريد</button>' : '') +
                   (q.status === 'executed' ? '<button class="btn btn-outline" onclick="portalActions.closeQuote(\'' + esc(q.id) + '\')">🔒 إغلاق الطلب</button>' : '') +
                   '<button class="btn btn-outline" onclick="portalActions.printQuote(\'' + esc(q.id) + '\')">🖨️ طباعة</button>' +
                 '</div>' +
@@ -700,8 +735,9 @@
                 '<div class="row-flex"><strong>' + esc(r.id) + ' — ' + esc(r.partName) + ' (' + esc(r.partNumber) + ') × ' + (r.qty||1) + '</strong><span class="badge">' + esc(stLabel(r.status)) + '</span></div>' +
                 '<div class="form-grid">' +
                   '<input id="cp-pr-' + esc(r.id) + '" type="number" step="0.01" value="' + (r.quotedPrice||0) + '" placeholder="سعر الوحدة" />' +
-                  (r.status === 'pending_supplier' ? '<button class="btn btn-primary" onclick="portalActions.quoteCustom(\'' + esc(r.id) + '\')">✔ إرسال التسعير</button>' : '') +
-                  (r.status === 'approved_for_execution' ? '<button class="btn btn-primary" onclick="portalActions.execCustom(\'' + esc(r.id) + '\')">🚀 تأكيد التوريد</button>' : '') +
+                  (r.status === 'pending_supplier' ? '<button class="btn btn-primary" onclick="portalActions.quoteCustom(\'' + esc(r.id) + '\')">✔ قبول وإرسال التسعير</button><button class="btn btn-danger" onclick="portalActions.rejectCustom(\'' + esc(r.id) + '\')">❌ رفض</button>' : '') +
+                  (r.status === 'approved_for_execution' ? '<button class="btn btn-outline" onclick="portalActions.inProgressCustom(\'' + esc(r.id) + '\')">⏳ تحت التنفيذ</button><button class="btn btn-primary" onclick="portalActions.execCustom(\'' + esc(r.id) + '\')">📦 تم التوريد</button>' : '') +
+                  (r.status === 'in_progress' ? '<button class="btn btn-primary" onclick="portalActions.execCustom(\'' + esc(r.id) + '\')">📦 تم التوريد</button>' : '') +
                   (r.status === 'executed' ? '<button class="btn btn-outline" onclick="portalActions.closeCustom(\'' + esc(r.id) + '\')">🔒 إغلاق الطلب</button>' : '') +
                   '<button class="btn btn-outline" onclick="portalActions.printCustom(\'' + esc(r.id) + '\')">🖨️ طباعة</button>' +
                 '</div>' +
