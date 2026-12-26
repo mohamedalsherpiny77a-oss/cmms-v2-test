@@ -1205,6 +1205,13 @@ function togglePasswordVisibility(inputId, btnEl) {
   }
 
   const FIREBASE_CONFIG_REV = '2026-12-22-v7';
+  const V2_SITE_BASE_URL = 'https://mohamedalsherpiny77a-oss.github.io/cmms-v2-test';
+
+  function normalizeBaseUrlForV2(url) {
+    const u = String(url || '').trim().replace(/\/+$/, '');
+    if (!u || /\/cmms-site(\/|$|\?)/i.test(u)) return V2_SITE_BASE_URL;
+    return u;
+  }
 
   const DEFAULT_FIREBASE_CONFIG_OBJ = {
     apiKey: "AIzaSyAMSgGfT978500cFGDMcG-Hs43sHP48JTo",
@@ -1224,7 +1231,7 @@ function togglePasswordVisibility(inputId, btnEl) {
       authEpoch: 1
     },
     footerCompanyAfter: 'الوتين للصيانة',
-    baseUrl: 'https://mohamedalsherpiny77a-oss.github.io/cmms-site',
+    baseUrl: 'https://mohamedalsherpiny77a-oss.github.io/cmms-v2-test',
     firebaseConfig: JSON.stringify(DEFAULT_FIREBASE_CONFIG_OBJ),
     hotels: [
       {
@@ -1363,7 +1370,7 @@ function togglePasswordVisibility(inputId, btnEl) {
           firebaseConfigRev: FIREBASE_CONFIG_REV,
           adminAuth: { ...DEFAULT_STATE.adminAuth, ...(parsed.adminAuth || {}) },
           footerCompanyAfter: parsed.footerCompanyAfter || DEFAULT_STATE.footerCompanyAfter,
-          baseUrl: parsed.baseUrl || DEFAULT_STATE.baseUrl,
+          baseUrl: normalizeBaseUrlForV2(parsed.baseUrl || DEFAULT_STATE.baseUrl),
           firebaseConfig: keepCustomFb ? parsed.firebaseConfig : DEFAULT_STATE.firebaseConfig,
           hotels: Array.isArray(parsed.hotels) && parsed.hotels.length ? parsed.hotels : DEFAULT_STATE.hotels,
           assets: Array.isArray(parsed.assets) ? parsed.assets : DEFAULT_STATE.assets
@@ -1470,7 +1477,7 @@ function togglePasswordVisibility(inputId, btnEl) {
               const payload = await normalizeSecretsInState({
                 adminAuth: remoteData.adminAuth || state.adminAuth,
                 footerCompanyAfter: remoteData.footerCompanyAfter || state.footerCompanyAfter,
-                baseUrl: remoteData.baseUrl || state.baseUrl,
+                baseUrl: normalizeBaseUrlForV2(remoteData.baseUrl || state.baseUrl),
                 firebaseConfig: state.firebaseConfig,
                 updatedAt: remoteData.updatedAt || new Date().toISOString(),
                 hotels: remoteData.hotels,
@@ -3919,7 +3926,7 @@ function togglePasswordVisibility(inputId, btnEl) {
     const hotel = state.hotels.find(h => h.id === asset.hotelId);
     if (!asset) return;
 
-    const cleanBase = (state.baseUrl || window.location.href.split('?')[0]).replace(/\/$/, '');
+    const cleanBase = normalizeBaseUrlForV2(state.baseUrl || window.location.href.split('?')[0]);
     const qrUrl = `${cleanBase}?hotel=${encodeURIComponent(asset.hotelId)}&asset=${encodeURIComponent(asset.id)}`;
 
     document.getElementById('qr-sticker-hotel').textContent = hotel ? hotel.name : '';
@@ -4050,13 +4057,13 @@ function togglePasswordVisibility(inputId, btnEl) {
 
   /* Cloud & Direct Admin Link */
   function saveBaseUrl() {
-    state.baseUrl = document.getElementById('cloud-base-url').value.trim();
+    state.baseUrl = normalizeBaseUrlForV2(document.getElementById('cloud-base-url').value.trim());
     saveState();
     showToast('تم حفظ الرابط الأساسي للموقع');
   }
 
   function copyDirectAdminLink() {
-    const base = (state.baseUrl || window.location.href.split('?')[0]).replace(/\/$/, '');
+    const base = normalizeBaseUrlForV2(state.baseUrl || window.location.href.split('?')[0]);
     const adminUrl = `${base}?admin=1`;
     navigator.clipboard?.writeText(adminUrl);
     showToast('تم نسخ رابط الإدارة المباشر: ' + adminUrl);
@@ -4511,6 +4518,7 @@ function togglePasswordVisibility(inputId, btnEl) {
   /* ================= URL PARAMETER ROUTING & BOOT ================= */
   async function handleInitialRouting() {
     state = await normalizeSecretsInState(state);
+    state.baseUrl = normalizeBaseUrlForV2(state.baseUrl);
     ensureAllCategoriesAndAssetsMapped();
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
 
