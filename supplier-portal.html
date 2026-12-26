@@ -30,6 +30,9 @@
     .lang-bar { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 12px; }
     .lang-bar button { background: #1e293b; color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-weight: 700; font-size: 0.8rem; }
     .lang-bar button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .auth-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .auth-tabs button { flex: 1; padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.3); background: #0f172a; color: #cbd5e1; cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+    .auth-tabs button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
   </style>
 </head>
 <body>
@@ -47,9 +50,9 @@
         if (sl === 'en' || sl === 'ur' || sl === 'ar') curLang = sl;
       } catch (_) {}
       const P_I18N = {
-        ar: { dir:'rtl', cur:'ر.س', loginTitle:'دخول بوابة الموردين', loginDesc:'سجّل الدخول باسم المستخدم وكلمة المرور المحددين من إدارة الشركة لفتح صفحتك فقط.', userLbl:'اسم المستخدم', passLbl:'كلمة المرور', loginBtn:'دخول إلى بوابتي', portalTitle:'بوابة المورد:', taxLbl:'الرقم الضريبي:', naLbl:'العنوان الوطني:', ibanLbl:'الآيبان:', changeLogo:'' + esc(pt('changeLogo')) + '', delLogo:'حذف اللوجو', logout:'تسجيل خروج', saveProfile:'💾 حفظ البيانات والعنوان الوطني', newPassPh:'كلمة مرور جديدة', changePass:'🔑 تغيير كلمة السر', itemsTitle:'منتجات وقطع غيار المورد', addItem:'➕ إضافة منتج', colCode:'الكود', colProd:'المنتج', colPrice:'السعر', colStock:'المتاح', colDel:'حذف', delBtn:'حذف', noItems:'لا توجد منتجات', quotesTitle:'طلبات عروض الأسعار الواردة', noQuotes:'لا توجد طلبات واردة', acceptSend:'✔ قبول وإرسال لإدارة الفندق', reject:'❌ رفض', inProg:'⏳ تحت التنفيذ', supplied:'📦 تم التوريد', closeReq:'🔒 إغلاق الطلب', print:'🖨️ طباعة', customTitle:'طلبات القطع غير المدرجة', noCustom:'لا توجد طلبات قطع غير مدرجة', quoteCustom:'✔ قبول وإرسال التسعير', st_pending_supplier:'بانتظار مراجعة المورد', st_pending_hotel_approval:'بانتظار اعتماد إدارة الفندق', st_approved_for_execution:'تمت موافقة إدارة الفندق - بانتظار التنفيذ', st_in_progress:'تحت التنفيذ والتجهيز', st_deferred:'مؤجل للمراجعة', st_executed:'تم التوريد', st_closed:'مغلق بعد التوريد', st_rejected:'مرفوض' },
-        en: { dir:'ltr', cur:'SAR', loginTitle:'Supplier Portal Login', loginDesc:'Sign in using the username and password assigned by company management to access your portal.', userLbl:'Username', passLbl:'Password', loginBtn:'Sign In to My Portal', portalTitle:'Supplier Portal:', taxLbl:'Tax ID:', naLbl:'National Address:', ibanLbl:'IBAN:', changeLogo:'🖼️ Change Logo (Compress & Preview)', delLogo:'Delete Logo', logout:'Logout', saveProfile:'💾 Save Profile & National Address', newPassPh:'New password', changePass:'🔑 Change Password', itemsTitle:'Supplier Products & Spare Parts', addItem:'➕ Add Product', colCode:'Code', colProd:'Product', colPrice:'Price', colStock:'Stock', colDel:'Delete', delBtn:'Delete', noItems:'No products yet', quotesTitle:'Incoming Quote Requests', noQuotes:'No incoming requests', acceptSend:'✔ Accept & Send to Hotel Mgmt', reject:'❌ Reject', inProg:'⏳ In Progress', supplied:'📦 Supplied', closeReq:'🔒 Close Request', print:'🖨️ Print', customTitle:'Custom Unlisted Part Requests', noCustom:'No custom part requests', quoteCustom:'✔ Accept & Send Quote', st_pending_supplier:'Pending supplier review', st_pending_hotel_approval:'Pending hotel management approval', st_approved_for_execution:'Approved by hotel — awaiting execution', st_in_progress:'In progress', st_deferred:'Deferred for review', st_executed:'Supplied', st_closed:'Closed after delivery', st_rejected:'Rejected' },
-        ur: { dir:'rtl', cur:'SAR', loginTitle:'سپلائر پورٹل لاگ ان', loginDesc:'اپنے پورٹل تک رسائی کے لیے کمپنی انتظامیہ کی طرف سے دیا گیا صارف نام اور پاس ورڈ درج کریں۔', userLbl:'صارف نام', passLbl:'پاس ورڈ', loginBtn:'اپنے پورٹل میں داخل ہوں', portalTitle:'سپلائر پورٹل:', taxLbl:'ٹیکس نمبر:', naLbl:'قومی پتہ:', ibanLbl:'آئی بان:', changeLogo:'🖼️ لوگو تبدیل کریں (کمپریس اور پیش منظر)', delLogo:'لوگو حذف کریں', logout:'لاگ آؤٹ', saveProfile:'💾 معلومات اور قومی پتہ محفوظ کریں', newPassPh:'نیا پاس ورڈ', changePass:'🔑 پاس ورڈ تبدیل کریں', itemsTitle:'سپلائر کے پرزے اور مصنوعات', addItem:'➕ پروڈکٹ شامل کریں', colCode:'کوڈ', colProd:'پروڈکٹ', colPrice:'قیمت', colStock:'دستیاب', colDel:'حذف', delBtn:'حذف', noItems:'کوئی پروڈکٹ موجود نہیں', quotesTitle:'موصولہ کوٹیشن درخواستیں', noQuotes:'کوئی درخواست موصول نہیں ہوئی', acceptSend:'✔ قبول کریں اور ہوٹل انتظامیہ کو بھیجیں', reject:'❌ مسترد کریں', inProg:'⏳ کام جاری ہے', supplied:'📦 فراہم کر دیا گیا', closeReq:'🔒 درخواست بند کریں', print:'🖨️ پرنٹ', customTitle:'غیر درج شدہ پرزوں کی درخواستیں', noCustom:'کوئی غیر درج شدہ درخواست نہیں', quoteCustom:'✔ قبول کریں اور قیمت بھیجیں', st_pending_supplier:'سپلائر کے جائزے کے انتظار میں', st_pending_hotel_approval:'ہوٹل انتظامیہ کی منظوری کے انتظار میں', st_approved_for_execution:'ہوٹل سے منظور شدہ — تکمیل کے انتظار میں', st_in_progress:'کام جاری ہے', st_deferred:'جائزے کے لیے مؤخر', st_executed:'فراہم کر دیا گیا', st_closed:'ترسیل کے بعد بند', st_rejected:'مسترد' }
+        ar: { dir:'rtl', cur:'ر.س', loginTitle:'دخول بوابة الموردين', loginDesc:'سجّل الدخول باسم المستخدم وكلمة المرور المحددين من إدارة الشركة لفتح صفحتك فقط.', userLbl:'اسم المستخدم', passLbl:'كلمة المرور', loginBtn:'دخول إلى بوابتي', portalTitle:'بوابة المورد:', taxLbl:'الرقم الضريبي:', naLbl:'العنوان الوطني:', ibanLbl:'الآيبان:', changeLogo:'🖼️ تغيير اللوجو (ضغط ومعاينة)', delLogo:'حذف اللوجو', logout:'تسجيل خروج', saveProfile:'💾 حفظ البيانات والعنوان الوطني', newPassPh:'كلمة مرور جديدة', changePass:'🔑 تغيير كلمة السر', itemsTitle:'منتجات وقطع غيار المورد', addItem:'➕ إضافة منتج', colCode:'الكود', colProd:'المنتج', colPrice:'السعر', colStock:'المتاح', colDel:'حذف', delBtn:'حذف', noItems:'لا توجد منتجات', quotesTitle:'طلبات عروض الأسعار الواردة', noQuotes:'لا توجد طلبات واردة', acceptSend:'✔ قبول وإرسال لإدارة الفندق', reject:'❌ رفض', inProg:'⏳ تحت التنفيذ', supplied:'📦 تم التوريد', closeReq:'🔒 إغلاق الطلب', print:'🖨️ طباعة', customTitle:'طلبات القطع غير المدرجة', noCustom:'لا توجد طلبات قطع غير مدرجة', quoteCustom:'✔ قبول وإرسال التسعير', st_pending_supplier:'بانتظار مراجعة المورد', st_pending_hotel_approval:'بانتظار اعتماد إدارة الفندق', st_approved_for_execution:'تمت موافقة إدارة الفندق - بانتظار التنفيذ', st_in_progress:'تحت التنفيذ والتجهيز', st_deferred:'مؤجل للمراجعة', st_executed:'تم التوريد', st_closed:'مغلق بعد التوريد', st_rejected:'مرفوض', tabLogin:'تسجيل الدخول', tabRegister:'تسجيل مورد جديد', regTitle:'تسجيل مورد جديد', regDesc:'أدخل بيانات شركتك وسيتم مراجعة الحساب واعتماده من إدارة الشركة.', regCompany:'اسم الشركة / المؤسسة *', regTax:'الرقم الضريبي', regNa:'العنوان الوطني', regIban:'رقم الآيبان (SA...)', regPhone:'رقم الجوال / التواصل', regUser:'اسم المستخدم للدخول *', regPass:'كلمة المرور *', regLogo:'🖼️ شعار الشركة (اختياري)', regBtn:'إرسال طلب التسجيل', regPendingMsg:'تم إرسال طلب التسجيل بنجاح! حسابك الآن بانتظار موافقة إدارة الشركة، وبعد التفعيل تقدر تدخل بنفس اسم المستخدم وكلمة المرور.', regErrReq:'يرجى تعبئة اسم الشركة واسم المستخدم وكلمة المرور.', regErrUserTaken:'اسم المستخدم مستخدم بالفعل، اختر اسماً آخر.', regPendingLogin:'حسابك مسجّل وبانتظار موافقة إدارة الشركة وتفعيله.' },
+        en: { dir:'ltr', cur:'SAR', loginTitle:'Supplier Portal Login', loginDesc:'Sign in using the username and password assigned by company management to access your portal.', userLbl:'Username', passLbl:'Password', loginBtn:'Sign In to My Portal', portalTitle:'Supplier Portal:', taxLbl:'Tax ID:', naLbl:'National Address:', ibanLbl:'IBAN:', changeLogo:'🖼️ Change Logo (Compress & Preview)', delLogo:'Delete Logo', logout:'Logout', saveProfile:'💾 Save Profile & National Address', newPassPh:'New password', changePass:'🔑 Change Password', itemsTitle:'Supplier Products & Spare Parts', addItem:'➕ Add Product', colCode:'Code', colProd:'Product', colPrice:'Price', colStock:'Stock', colDel:'Delete', delBtn:'Delete', noItems:'No products yet', quotesTitle:'Incoming Quote Requests', noQuotes:'No incoming requests', acceptSend:'✔ Accept & Send to Hotel Mgmt', reject:'❌ Reject', inProg:'⏳ In Progress', supplied:'📦 Supplied', closeReq:'🔒 Close Request', print:'🖨️ Print', customTitle:'Custom Unlisted Part Requests', noCustom:'No custom part requests', quoteCustom:'✔ Accept & Send Quote', st_pending_supplier:'Pending supplier review', st_pending_hotel_approval:'Pending hotel management approval', st_approved_for_execution:'Approved by hotel — awaiting execution', st_in_progress:'In progress', st_deferred:'Deferred for review', st_executed:'Supplied', st_closed:'Closed after delivery', st_rejected:'Rejected', tabLogin:'Sign In', tabRegister:'Register New Supplier', regTitle:'New Supplier Registration', regDesc:'Enter your company details. Company management will review and approve your account.', regCompany:'Company Name *', regTax:'Tax ID', regNa:'National Address', regIban:'IBAN (SA...)', regPhone:'Phone / Contact', regUser:'Login Username *', regPass:'Password *', regLogo:'🖼️ Company Logo (Optional)', regBtn:'Submit Registration', regPendingMsg:'Registration submitted! Your account is pending approval by company management. Once activated, you can sign in with your username and password.', regErrReq:'Please fill in company name, username, and password.', regErrUserTaken:'Username is already taken. Please choose another.', regPendingLogin:'Your account is registered and pending management approval.' },
+        ur: { dir:'rtl', cur:'SAR', loginTitle:'سپلائر پورٹل لاگ ان', loginDesc:'اپنے پورٹل تک رسائی کے لیے کمپنی انتظامیہ کی طرف سے دیا گیا صارف نام اور پاس ورڈ درج کریں۔', userLbl:'صارف نام', passLbl:'پاس ورڈ', loginBtn:'اپنے پورٹل میں داخل ہوں', portalTitle:'سپلائر پورٹل:', taxLbl:'ٹیکس نمبر:', naLbl:'قومی پتہ:', ibanLbl:'آئی بان:', changeLogo:'🖼️ لوگو تبدیل کریں (کمپریس اور پیش منظر)', delLogo:'لوگو حذف کریں', logout:'لاگ آؤٹ', saveProfile:'💾 معلومات اور قومی پتہ محفوظ کریں', newPassPh:'نیا پاس ورڈ', changePass:'🔑 پاس ورڈ تبدیل کریں', itemsTitle:'سپلائر کے پرزے اور مصنوعات', addItem:'➕ پروڈکٹ شامل کریں', colCode:'کوڈ', colProd:'پروڈکٹ', colPrice:'قیمت', colStock:'دستیاب', colDel:'حذف', delBtn:'حذف', noItems:'کوئی پروڈکٹ موجود نہیں', quotesTitle:'موصولہ کوٹیشن درخواستیں', noQuotes:'کوئی درخواست موصول نہیں ہوئی', acceptSend:'✔ قبول کریں اور ہوٹل انتظامیہ کو بھیجیں', reject:'❌ مسترد کریں', inProg:'⏳ کام جاری ہے', supplied:'📦 فراہم کر دیا گیا', closeReq:'🔒 درخواست بند کریں', print:'🖨️ پرنٹ', customTitle:'غیر درج شدہ پرزوں کی درخواستیں', noCustom:'کوئی غیر درج شدہ درخواست نہیں', quoteCustom:'✔ قبول کریں اور قیمت بھیجیں', st_pending_supplier:'سپلائر کے جائزے کے انتظار میں', st_pending_hotel_approval:'ہوٹل انتظامیہ کی منظوری کے انتظار میں', st_approved_for_execution:'ہوٹل سے منظور شدہ — تکمیل کے انتظار میں', st_in_progress:'کام جاری ہے', st_deferred:'جائزے کے لیے مؤخر', st_executed:'فراہم کر دیا گیا', st_closed:'ترسیل کے بعد بند', st_rejected:'مسترد', tabLogin:'لاگ ان', tabRegister:'نئے سپلائر کی رجسٹریشن', regTitle:'نئے سپلائر کی رجسٹریشن', regDesc:'اپنی کمپنی کی تفصیلات درج کریں۔ انتظامیہ کے جائزے اور منظوری کے بعد آپ کا اکاؤنٹ فعال ہوگا۔', regCompany:'کمپنی کا نام *', regTax:'ٹیکس نمبر', regNa:'قومی پتہ', regIban:'آئی بان (SA...)', regPhone:'فون نمبر', regUser:'صارف نام *', regPass:'پاس ورڈ *', regLogo:'🖼️ کمپنی لوگو (اختیاری)', regBtn:'رجسٹریشن جمع کرائیں', regPendingMsg:'رجسٹریشن جمع ہو گئی! آپ کا اکاؤنٹ انتظامیہ کی منظوری کے انتظار میں ہے۔ منظوری کے بعد آپ لاگ ان کر سکیں گے۔', regErrReq:'براہ کرم کمپنی کا نام، صارف نام اور پاس ورڈ درج کریں۔', regErrUserTaken:'یہ صارف نام پہلے سے موجود ہے، دوسرا منتخب کریں۔', regPendingLogin:'آپ کا اکاؤنٹ رجسٹر ہے اور انتظامیہ کی منظوری کے انتظار میں ہے۔' }
       };
       function pt(k) { return (P_I18N[curLang] && P_I18N[curLang][k]) || P_I18N.ar[k] || k; }
       function applyPortalDir() {
@@ -287,28 +290,151 @@
 
       const presetSup = st.suppliers.find(s => String(s.id || '').toLowerCase() === String(requestedId || '').toLowerCase()) || null;
 
-      function renderLogin(msg) {
-        window.portalSetLang = function (l) { if (!P_I18N[l]) return; curLang = l; try { localStorage.setItem(LANG_KEY, l); } catch (_) {} applyPortalDir(); renderLogin(msg); };
+      const initialAuthMode = (params.get('mode') === 'register') ? 'register' : 'login';
+      let pendingRegLogo = '';
+
+      function renderLogin(msg, mode, okMsg) {
+        const curMode = mode || initialAuthMode;
+        window.portalSetLang = function (l) {
+          if (!P_I18N[l]) return;
+          curLang = l;
+          try { localStorage.setItem(LANG_KEY, l); } catch (_) {}
+          applyPortalDir();
+          renderLogin(msg, curMode, okMsg);
+        };
+        const tabsHtml =
+          '<div class="auth-tabs">' +
+            '<button type="button" class="' + (curMode === 'login' ? 'active' : '') + '" id="tab-auth-login">' + esc(pt('tabLogin')) + '</button>' +
+            '<button type="button" class="' + (curMode === 'register' ? 'active' : '') + '" id="tab-auth-register">' + esc(pt('tabRegister')) + '</button>' +
+          '</div>';
+
+        const alertErr = msg ? '<div style="background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.4);color:#fca5a5;padding:10px;border-radius:10px;margin-bottom:12px;font-size:0.86rem;">' + esc(msg) + '</div>' : '';
+        const alertOk = okMsg ? '<div style="background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.45);color:#86efac;padding:10px;border-radius:10px;margin-bottom:12px;font-size:0.86rem;">' + esc(okMsg) + '</div>' : '';
+
+        if (curMode === 'register') {
+          wrap.innerHTML =
+            langBarHtml() +
+            '<div class="portal-card login-box">' +
+              tabsHtml +
+              '<h2 style="margin-top:0;">' + esc(pt('regTitle')) + '</h2>' +
+              '<p class="muted">' + esc(pt('regDesc')) + '</p>' +
+              alertErr + alertOk +
+              '<div style="display:flex;flex-direction:column;gap:9px;">' +
+                '<label>' + esc(pt('regCompany')) + '</label>' +
+                '<input id="sup-reg-company" type="text" placeholder="' + esc(pt('regCompany')) + '" />' +
+                '<label>' + esc(pt('regUser')) + '</label>' +
+                '<input id="sup-reg-user" type="text" placeholder="' + esc(pt('regUser')) + '" />' +
+                '<label>' + esc(pt('regPass')) + '</label>' +
+                '<input id="sup-reg-pass" type="password" placeholder="' + esc(pt('regPass')) + '" />' +
+                '<label>' + esc(pt('regPhone')) + '</label>' +
+                '<input id="sup-reg-phone" type="text" placeholder="05xxxxxxxx" dir="ltr" />' +
+                '<label>' + esc(pt('regTax')) + '</label>' +
+                '<input id="sup-reg-tax" type="text" placeholder="300000000000003" dir="ltr" />' +
+                '<label>' + esc(pt('regNa')) + '</label>' +
+                '<input id="sup-reg-na" type="text" placeholder="' + esc(pt('regNa')) + '" />' +
+                '<label>' + esc(pt('regIban')) + '</label>' +
+                '<input id="sup-reg-iban" type="text" placeholder="SA..." dir="ltr" />' +
+                '<label class="btn btn-outline" style="cursor:pointer;text-align:center;margin-top:4px;">' + esc(pt('regLogo')) + ' <input id="sup-reg-logo" type="file" accept="image/*" style="display:none;"></label>' +
+                '<div id="sup-reg-logo-preview"></div>' +
+                '<button id="sup-reg-btn" class="btn btn-primary" style="margin-top:6px;">' + esc(pt('regBtn')) + '</button>' +
+                '<div id="sup-reg-err" class="muted" style="color:#f87171;"></div>' +
+              '</div>' +
+            '</div>';
+          document.getElementById('tab-auth-login').addEventListener('click', function () { renderLogin('', 'login', ''); });
+          document.getElementById('tab-auth-register').addEventListener('click', function () { renderLogin('', 'register', ''); });
+          document.getElementById('sup-reg-logo').addEventListener('change', async function (e) {
+            const f = e.target && e.target.files && e.target.files[0];
+            if (!f) return;
+            const res = await compressLogoFile(f);
+            if (res && res.dataUrl) {
+              pendingRegLogo = res.dataUrl;
+              const pv = document.getElementById('sup-reg-logo-preview');
+              if (pv) pv.innerHTML = '<div class="preview-box"><div class="logo-bg"><img src="' + esc(res.dataUrl) + '" alt="logo"></div><div class="muted">' + esc(res.compKB) + ' KB</div></div>';
+            }
+          });
+          document.getElementById('sup-reg-btn').addEventListener('click', async function () {
+            const errEl = document.getElementById('sup-reg-err');
+            const companyName = (document.getElementById('sup-reg-company').value || '').trim();
+            const username = (document.getElementById('sup-reg-user').value || '').trim();
+            const password = document.getElementById('sup-reg-pass').value || '';
+            const phone = (document.getElementById('sup-reg-phone').value || '').trim();
+            const taxNumber = (document.getElementById('sup-reg-tax').value || '').trim();
+            const nationalAddress = (document.getElementById('sup-reg-na').value || '').trim();
+            const iban = (document.getElementById('sup-reg-iban').value || '').trim();
+            if (!companyName || !username || !password) {
+              errEl.textContent = pt('regErrReq');
+              return;
+            }
+            const fresh = loadState();
+            const list = (fresh && Array.isArray(fresh.suppliers)) ? fresh.suppliers : (st.suppliers || []);
+            const taken = list.some(function (s) {
+              return String(s.username || '').trim().toLowerCase() === username.toLowerCase();
+            });
+            if (taken) {
+              errEl.textContent = pt('regErrUserTaken');
+              return;
+            }
+            const btn = document.getElementById('sup-reg-btn');
+            btn.disabled = true;
+            const pwHash = await hashPass(password);
+            const nowIso = new Date().toISOString();
+            const newSup = {
+              id: 'SUP-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
+              companyName: companyName,
+              username: username,
+              passwordPlain: password,
+              passwordHash: pwHash,
+              phone: phone,
+              taxNumber: taxNumber,
+              nationalAddress: nationalAddress,
+              iban: iban,
+              logo: pendingRegLogo || '',
+              authVersion: 1,
+              active: false,
+              approvalStatus: 'pending_approval',
+              registeredVia: 'self_link',
+              createdAt: nowIso,
+              updatedAt: nowIso,
+              items: []
+            };
+            st.suppliers = Array.isArray(st.suppliers) ? st.suppliers : [];
+            st.suppliers.push(newSup);
+            saveState(st);
+            fsPushDoc('suppliers', newSup.id, newSup);
+            pendingRegLogo = '';
+            renderLogin('', 'login', pt('regPendingMsg'));
+          });
+          return;
+        }
+
         wrap.innerHTML =
           langBarHtml() +
           '<div class="portal-card login-box">' +
+            tabsHtml +
             '<h2 style="margin-top:0;">' + esc(pt('loginTitle')) + '</h2>' +
             '<p class="muted">' + esc(pt('loginDesc')) + '</p>' +
-            (msg ? '<div style="background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.4);color:#fca5a5;padding:10px;border-radius:10px;margin-bottom:12px;font-size:0.86rem;">' + esc(msg) + '</div>' : '') +
+            alertErr + alertOk +
             '<div style="display:flex;flex-direction:column;gap:10px;">' +
               '<label>' + esc(pt('userLbl')) + '</label>' +
-              '<input id="sup-login-user" type="text" value="' + esc(presetSup && !msg ? (presetSup.username || '') : '') + '" placeholder="اسم المستخدم" />' +
+              '<input id="sup-login-user" type="text" value="' + esc(presetSup && !msg ? (presetSup.username || '') : '') + '" placeholder="' + esc(pt('userLbl')) + '" />' +
               '<label>' + esc(pt('passLbl')) + '</label>' +
-              '<input id="sup-login-pass" type="password" placeholder="كلمة المرور" />' +
-              '<button id="sup-login-btn" class="btn btn-primary">دخول إلى بوابتي</button>' +
+              '<input id="sup-login-pass" type="password" placeholder="' + esc(pt('passLbl')) + '" />' +
+              '<button id="sup-login-btn" class="btn btn-primary">' + esc(pt('loginBtn')) + '</button>' +
               '<div id="sup-login-err" class="muted" style="color:#f87171;"></div>' +
             '</div>' +
           '</div>';
+        document.getElementById('tab-auth-login').addEventListener('click', function () { renderLogin('', 'login', ''); });
+        document.getElementById('tab-auth-register').addEventListener('click', function () { renderLogin('', 'register', ''); });
         document.getElementById('sup-login-btn').addEventListener('click', async function () {
           const fresh = loadState();
           const suppliersList = (fresh && Array.isArray(fresh.suppliers)) ? fresh.suppliers : st.suppliers;
           const u = document.getElementById('sup-login-user').value.trim().toLowerCase();
           const p = document.getElementById('sup-login-pass').value;
+          const anyMatch = suppliersList.find(s => String(s.username || '').trim().toLowerCase() === u);
+          if (anyMatch && anyMatch.active === false && anyMatch.approvalStatus === 'pending_approval') {
+            document.getElementById('sup-login-err').textContent = pt('regPendingLogin');
+            return;
+          }
           const found = suppliersList.find(s => s.active !== false && String(s.username || '').trim().toLowerCase() === u);
           if (!found) {
             document.getElementById('sup-login-err').textContent = 'اسم المستخدم غير صحيح أو الحساب موقوف.';

@@ -779,6 +779,20 @@
     if (typeof showToast === 'function') showToast('تم فتح بوابة المورد: ' + sup.companyName);
   }
 
+  function getSupplierRegisterUrl() {
+    const base = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+    const fb = encodeFbConfigForUrl();
+    return `${base}supplier-portal.html?mode=register${fb ? '&fb=' + encodeURIComponent(fb) : ''}`;
+  }
+
+  function copySupplierRegisterLink() {
+    const url = getSupplierRegisterUrl();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    if (typeof showToast === 'function') showToast('تم نسخ رابط تسجيل الموردين العام');
+  }
+
   function copySupplierPortalLink(supId) {
     const url = getSupplierPortalUrl(supId);
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1715,7 +1729,14 @@
     if (!container || typeof state === 'undefined') return;
     ensureSupplyState(state);
 
-    const supRows = (state.suppliers || []).map(sup => {
+    const sortedSuppliers = [...(state.suppliers || [])].sort((a, b) => {
+      const ap = (a.active === false && a.approvalStatus === 'pending_approval') ? 0 : 1;
+      const bp = (b.active === false && b.approvalStatus === 'pending_approval') ? 0 : 1;
+      return ap - bp;
+    });
+    const pendingCount = sortedSuppliers.filter(x => x.active === false && x.approvalStatus === 'pending_approval').length;
+    const supRows = sortedSuppliers.map(sup => {
+      const isPending = (sup.active === false && sup.approvalStatus === 'pending_approval');
       const portalUrl = getSupplierPortalUrl(sup.id);
       const itemsHtml = (sup.items || []).map(itm => `
         <tr>
@@ -1731,7 +1752,7 @@
         <div class="card" style="padding:14px;margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center;">
             <div>
-              <div style="font-weight:900;font-size:1.02rem;">${escapeH(sup.companyName)} <span class="badge ${sup.active !== false ? 'badge-ok' : 'badge-warn'}">${sup.active !== false ? 'نشط' : 'موقوف'}</span></div>
+              <div style="font-weight:900;font-size:1.02rem;">${escapeH(sup.companyName)} <span class="badge ${isPending ? 'badge-warn' : (sup.active !== false ? 'badge-ok' : 'badge-warn')}">${isPending ? '⏳ بانتظار الموافقة' : (sup.active !== false ? 'نشط' : 'موقوف')}</span>${sup.phone ? ` <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);" dir="ltr">📞 ${escapeH(sup.phone)}</span>` : ''}</div>
               <div style="font-size:0.8rem;color:var(--text-muted);">الرقم الضريبي: ${escapeH(sup.taxNumber || '—')} • العنوان الوطني: ${escapeH(sup.nationalAddress || '—')} • الآيبان: <span dir="ltr">${escapeH(sup.iban || '—')}</span></div>
               <div style="margin-top:8px;padding:8px;background:rgba(15,23,42,0.6);border-radius:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <span style="font-size:0.78rem;font-weight:700;">🔑 بيانات الدخول:</span>
@@ -1758,7 +1779,7 @@
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.toggleSupplierActive('${escapeJs(sup.id)}')">${sup.active !== false ? 'إيقاف' : 'تفعيل'}</button>
+              ${isPending ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.approveSupplier('${escapeJs(sup.id)}')">✅ موافقة وتفعيل</button>` : `<button type="button" class="btn btn-outline btn-sm" onclick="window.AlwateenSupply.toggleSupplierActive('${escapeJs(sup.id)}')">${sup.active !== false ? 'إيقاف' : 'تفعيل'}</button>`}
               <button type="button" class="btn btn-danger btn-sm" onclick="window.AlwateenSupply.deleteSupplier('${escapeJs(sup.id)}')">حذف المورد</button>
             </div>
           </div>
@@ -1805,7 +1826,18 @@
       </div>
     `).join('');
 
+    const regUrl = getSupplierRegisterUrl();
     container.innerHTML = `
+      <div class="card" style="padding:14px;margin-bottom:14px;border:1px solid rgba(59,130,246,0.45);background:rgba(37,99,235,0.08);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <div style="font-weight:900;">🌐 رابط تسجيل الموردين العام ${pendingCount > 0 ? `<span class="badge badge-warn" style="margin-inline-start:6px;">${pendingCount} بانتظار الموافقة</span>` : ''}</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;">ابعته لأي مورد عشان يكتب بياناته بنفسه؛ الحساب بيوصل هنا <strong>بانتظار موافقتك</strong> وتقدر تعدّل كل بياناته قبل أو بعد التفعيل.</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.AlwateenSupply.copySupplierRegisterLink()">📋 نسخ رابط تسجيل الموردين</button>
+        </div>
+        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;word-break:break-all;user-select:all;" dir="ltr">${escapeH(regUrl)}</div>
+      </div>
       <div class="card" style="padding:14px;margin-bottom:16px;">
         <h3 style="font-weight:900;margin-bottom:10px;">➕ إضافة مورد جديد</h3>
         <div class="grid-3" style="gap:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));">
@@ -1882,12 +1914,27 @@
     renderAdminSuppliersTab();
   }
 
+  function approveSupplier(supId) {
+    if (typeof state === 'undefined') return;
+    ensureSupplyState(state);
+    const sup = (state.suppliers || []).find(s => s.id === supId);
+    if (!sup) return;
+    sup.active = true;
+    sup.approvalStatus = 'approved';
+    sup.approvedAt = new Date().toISOString();
+    sup.updatedAt = new Date().toISOString();
+    persistSupplyState(null, null, sup);
+    renderAdminSuppliersTab();
+    if (typeof showToast === 'function') showToast('تمت الموافقة وتفعيل حساب المورد: ' + (sup.companyName || ''));
+  }
+
   function toggleSupplierActive(supId) {
     if (typeof state === 'undefined') return;
     ensureSupplyState(state);
     const sup = (state.suppliers || []).find(s => s.id === supId);
     if (!sup) return;
     sup.active = sup.active === false ? true : false;
+    if (sup.active) sup.approvalStatus = 'approved';
     sup.updatedAt = new Date().toISOString();
     persistSupplyState(null, null, sup);
     renderAdminSuppliersTab();
@@ -2599,6 +2646,8 @@
     jumpToAdminSuppliers,
     openSupplierPortalById,
     copySupplierPortalLink,
+    copySupplierRegisterLink,
+    approveSupplier,
     closeModalEl,
     addSupplier,
     deleteSupplier,
