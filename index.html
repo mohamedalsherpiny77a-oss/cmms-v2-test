@@ -1149,5 +1149,36 @@
   </div>
 
 <script src="js/suppliers.js"></script>
+
+<script>
+(function(){
+  function hideSupplyForTechnician() {
+    var r = (typeof currentRole !== 'undefined' && currentRole) ? String(currentRole).toLowerCase() : (document.body && document.body.getAttribute('data-role') || '').toLowerCase();
+    var isTech = (r === 'technician' || r === 'visitor');
+    var ids = ['btn-quotes-header', 'btn-open-supplier-market', 'supplier-cart-fab', 'alwateen-supplier-fab', 'supplier-portal-view'];
+    ids.forEach(function(id){
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (isTech) {
+        el.classList.add('hidden');
+        el.style.setProperty('display', 'none', 'important');
+      } else if (id !== 'supplier-portal-view') {
+        el.style.removeProperty('display');
+      }
+    });
+    document.querySelectorAll('[data-supply-only],[href*="supplier-portal"],[onclick*="AlwateenSupply"]').forEach(function(el){
+      if (el.id === 'btn-quotes-header') return;
+      if (isTech) {
+        el.style.setProperty('display', 'none', 'important');
+      } else {
+        el.style.removeProperty('display');
+      }
+    });
+  }
+  window.addEventListener('DOMContentLoaded', hideSupplyForTechnician);
+  setInterval(hideSupplyForTechnician, 600);
+})();
+</script>
+
 </body>
 </html>
