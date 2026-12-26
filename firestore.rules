@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // مزامنة الحالة والإعدادات الحالية
+    match /cmms_sync/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // الفنادق
+    match /hotels/{hotelId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // الموردون (مع منتجاتهم وبيانات الدخول واللوجو والعنوان الوطني)
+    match /suppliers/{supplierId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // طلبات عروض الأسعار (فصلها عن main_state لتجنب حد 1MB)
+    match /supplier_quotes/{quoteId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // طلبات القطع غير المدرجة (مع الصور المضغوطة)
+    match /custom_part_requests/{requestId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // البيانات الضريبية والعنوان الوطني للفنادق
+    match /hotel_profiles/{hotelId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // حجز مسار المستخدمين
+    match /users/{userId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+  }
+}

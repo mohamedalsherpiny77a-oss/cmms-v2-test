@@ -365,28 +365,161 @@
     return sup.passwordPlain === raw;
   }
 
-  function persistSupplyState(quoteDoc, customDoc) {
-    if (typeof saveState === 'function') {
-      saveState();
-    } else if (typeof state !== 'undefined') {
+  let _supplyFsDb = null;
+  let _supplyUnsubs = [];
+  let _supplySyncActive = false;
+
+  function getSupplyFsDb() {
+    if (_supplyFsDb) return _supplyFsDb;
+    if (typeof window !== 'undefined' && window.firestoreDb) return window.firestoreDb;
+    if (typeof firestoreDb !== 'undefined' && firestoreDb) return firestoreDb;
+    return null;
+  }
+
+  function sanitizeForFs(obj) {
+    try { return JSON.parse(JSON.stringify(obj)); } catch (_) { return obj; }
+  }
+
+  function pushDocToFs(col, id, data) {
+    const fsDb = getSupplyFsDb();
+    if (!fsDb || !col || !id || !data) return;
+    try {
+      const clean = sanitizeForFs(data);
+      clean.updatedAt = clean.updatedAt || new Date().toISOString();
+      fsDb.collection(col).doc(String(id)).set(clean, { merge: true }).catch((err) => {
+        console.warn('Firestore supply write error [' + col + '/' + id + ']:', err && err.code ? err.code : err);
+      });
+    } catch (_) {}
+  }
+
+  function pushSupplierToFs(sup) {
+    if (sup && sup.id) pushDocToFs('suppliers', sup.id, sup);
+  }
+
+  function pushHotelProfileToFs(hotelId, profile) {
+    if (hotelId && profile) pushDocToFs('hotel_profiles', hotelId, Object.assign({ id: hotelId }, profile));
+  }
+
+  function persistSupplyState(quoteDoc, customDoc, supplierDoc, hotelProfileEntry) {
+    if (typeof state !== 'undefined') {
       try { localStorage.setItem('MULTI_HOTEL_CMMS_V7_STATE', JSON.stringify(state)); } catch (_) {}
     }
+    if (typeof saveState === 'function') {
+      try { saveState(); } catch (_) {}
+    }
     try {
-      if (typeof pushStateToFirestore === 'function') pushStateToFirestore();
-    } catch (_) {}
-    try {
-      const fsDb = (typeof firestoreDb !== 'undefined' && firestoreDb) ? firestoreDb : ((typeof db !== 'undefined' && db) ? db : null);
-      if (fsDb && typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
-        if (quoteDoc && quoteDoc.id) {
-          fsDb.collection('supplier_quotes').doc(String(quoteDoc.id)).set(quoteDoc, { merge: true }).catch(() => {});
-        }
-        if (customDoc && customDoc.id) {
-          fsDb.collection('custom_part_requests').doc(String(customDoc.id)).set(customDoc, { merge: true }).catch(() => {});
-        }
+      if (quoteDoc && quoteDoc.id) pushDocToFs('supplier_quotes', quoteDoc.id, quoteDoc);
+      if (customDoc && customDoc.id) pushDocToFs('custom_part_requests', customDoc.id, customDoc);
+      if (supplierDoc && supplierDoc.id) pushSupplierToFs(supplierDoc);
+      if (hotelProfileEntry && hotelProfileEntry.hotelId && hotelProfileEntry.profile) {
+        pushHotelProfileToFs(hotelProfileEntry.hotelId, hotelProfileEntry.profile);
       }
     } catch (_) {}
     try { if (window.AlwateenSupply && typeof window.AlwateenSupply.updateQuotesHeaderBadge === 'function') window.AlwateenSupply.updateQuotesHeaderBadge(); } catch (_) {}
   }
+
+  function attachSupplyFirestoreListeners(fsDb) {
+    if (!fsDb) return;
+    _supplyFsDb = fsDb;
+    if (_supplySyncActive) {
+      _supplyUnsubs.forEach(u => { try { u(); } catch (_) {} });
+      _supplyUnsubs = [];
+    }
+    _supplySyncActive = true;
+
+    const saveLocalOnly = () => {
+      try { if (typeof state !== 'undefined') localStorage.setItem('MULTI_HOTEL_CMMS_V7_STATE', JSON.stringify(state)); } catch (_) {}
+      try { refreshAllSupplyViews(); } catch (_) {}
+      try {
+        const trk = document.getElementById('modal-quotes-tracker');
+        if (trk && !trk.classList.contains('hidden')) renderQuotesTrackerBody();
+      } catch (_) {}
+      try { if (window.AlwateenSupply && typeof window.AlwateenSupply.updateQuotesHeaderBadge === 'function') window.AlwateenSupply.updateQuotesHeaderBadge(); } catch (_) {}
+    };
+
+    // 1. Suppliers collection
+    _supplyUnsubs.push(fsDb.collection('suppliers').onSnapshot((snap) => {
+      if (typeof state === 'undefined') return;
+      ensureSupplyState(state);
+      if (snap.empty) {
+        // Seed existing local suppliers once so they appear on other devices
+        (state.suppliers || []).forEach(s => { if (s && s.id && !s.deleted) pushSupplierToFs(s); });
+        return;
+      }
+      const remoteList = [];
+      snap.forEach(doc => {
+        const d = doc.data();
+        if (!d || d.deleted === true) return;
+        if (!d.id) d.id = doc.id;
+        remoteList.push(d);
+      });
+      state.suppliers = remoteList;
+      saveLocalOnly();
+    }, (err) => console.warn('suppliers sync error:', err && err.code)));
+
+    // 2. Supplier quotes collection
+    _supplyUnsubs.push(fsDb.collection('supplier_quotes').onSnapshot((snap) => {
+      if (typeof state === 'undefined') return;
+      ensureSupplyState(state);
+      if (snap.empty && (state.supplierQuotes || []).length) {
+        (state.supplierQuotes || []).forEach(q => { if (q && q.id) pushDocToFs('supplier_quotes', q.id, q); });
+        return;
+      }
+      const list = [];
+      snap.forEach(doc => {
+        const d = doc.data();
+        if (!d || d.deleted === true) return;
+        if (!d.id) d.id = doc.id;
+        list.push(d);
+      });
+      list.sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+      state.supplierQuotes = list;
+      saveLocalOnly();
+    }, (err) => console.warn('supplier_quotes sync error:', err && err.code)));
+
+    // 3. Custom part requests collection
+    _supplyUnsubs.push(fsDb.collection('custom_part_requests').onSnapshot((snap) => {
+      if (typeof state === 'undefined') return;
+      ensureSupplyState(state);
+      if (snap.empty && (state.customPartRequests || []).length) {
+        (state.customPartRequests || []).forEach(r => { if (r && r.id) pushDocToFs('custom_part_requests', r.id, r); });
+        return;
+      }
+      const list = [];
+      snap.forEach(doc => {
+        const d = doc.data();
+        if (!d || d.deleted === true) return;
+        if (!d.id) d.id = doc.id;
+        list.push(d);
+      });
+      list.sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+      state.customPartRequests = list;
+      saveLocalOnly();
+    }, (err) => console.warn('custom_part_requests sync error:', err && err.code)));
+
+    // 4. Hotel profiles collection
+    _supplyUnsubs.push(fsDb.collection('hotel_profiles').onSnapshot((snap) => {
+      if (typeof state === 'undefined') return;
+      ensureSupplyState(state);
+      if (snap.empty) {
+        Object.keys(state.hotelProfiles || {}).forEach(k => {
+          pushHotelProfileToFs(k, state.hotelProfiles[k]);
+        });
+        return;
+      }
+      const map = {};
+      snap.forEach(doc => {
+        const d = doc.data();
+        if (d) map[doc.id] = d;
+      });
+      state.hotelProfiles = map;
+      saveLocalOnly();
+    }, (err) => console.warn('hotel_profiles sync error:', err && err.code)));
+  }
+
+  window.onFirestoreReady = function (fsDb) {
+    attachSupplyFirestoreListeners(fsDb);
+  };
 
   function compressImageFile(file, opts) {
     const options = opts || {};
@@ -430,9 +563,21 @@
     });
   }
 
+  function encodeFbConfigForUrl() {
+    try {
+      let raw = (typeof state !== 'undefined' && state.firebaseConfig) ? state.firebaseConfig : '';
+      if (!raw) raw = localStorage.getItem('alwateen_firebase_config_v1') || '';
+      if (!raw) return '';
+      const str = typeof raw === 'string' ? raw.trim() : JSON.stringify(raw);
+      if (!str || str.indexOf('projectId') === -1) return '';
+      return btoa(unescape(encodeURIComponent(str)));
+    } catch (_) { return ''; }
+  }
+
   function getSupplierPortalUrl(supId) {
     const base = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
-    return `${base}supplier-portal.html?id=${encodeURIComponent(supId)}`;
+    const fb = encodeFbConfigForUrl();
+    return `${base}supplier-portal.html?id=${encodeURIComponent(supId)}${fb ? '&fb=' + encodeURIComponent(fb) : ''}`;
   }
 
   function openSupplierPortalById(supId) {
@@ -802,6 +947,7 @@
 
     const hKey = getHotelKey();
     state.hotelProfiles[hKey] = { hotelName, taxNumber, nationalAddress, updatedAt: new Date().toISOString() };
+    pushHotelProfileToFs(hKey, state.hotelProfiles[hKey]);
 
     const grouped = {};
     (state.supplierCart || []).forEach(row => {
@@ -1515,15 +1661,17 @@
     }
     const id = 'SUP-' + Date.now().toString(36).toUpperCase();
     const passwordHash = password ? await hashPassword(password) : '';
-    state.suppliers.push({
+    const newSup = {
       id, companyName, taxNumber, iban, nationalAddress, username,
       passwordHash,
       passwordPlain: password,
       authVersion: 1,
       active: true,
-      items: []
-    });
-    persistSupplyState();
+      items: [],
+      updatedAt: new Date().toISOString()
+    };
+    state.suppliers.push(newSup);
+    persistSupplyState(null, null, newSup);
     renderAdminSuppliersTab();
     if (typeof showToast === 'function') showToast('تمت إضافة المورد بنجاح');
   }
@@ -1536,6 +1684,13 @@
       return;
     }
     if (typeof confirm === 'function' && !confirm('هل أنت متأكد من حذف هذا المورد؟')) return;
+    const targetSup = (state.suppliers || []).find(s => s.id === supId);
+    if (targetSup) {
+      targetSup.deleted = true;
+      targetSup.active = false;
+      targetSup.updatedAt = new Date().toISOString();
+      pushSupplierToFs(targetSup);
+    }
     state.suppliers = (state.suppliers || []).filter(s => s.id !== supId);
     persistSupplyState();
     renderAdminSuppliersTab();
@@ -1547,7 +1702,8 @@
     const sup = (state.suppliers || []).find(s => s.id === supId);
     if (!sup) return;
     sup.active = sup.active === false ? true : false;
-    persistSupplyState();
+    sup.updatedAt = new Date().toISOString();
+    persistSupplyState(null, null, sup);
     renderAdminSuppliersTab();
   }
 
@@ -1563,7 +1719,8 @@
     if (!name) return;
     sup.items = sup.items || [];
     sup.items.push({ id: 'ITM-' + Date.now().toString(36).toUpperCase(), code, name, price, stock, active: true });
-    persistSupplyState();
+    sup.updatedAt = new Date().toISOString();
+    persistSupplyState(null, null, sup);
     refreshAllSupplyViews();
   }
 
@@ -1574,7 +1731,8 @@
     if (!sup) return;
     if (typeof confirm === 'function' && !confirm('هل أنت متأكد من حذف هذه القطعة؟')) return;
     sup.items = (sup.items || []).filter(i => i.id !== itemId);
-    persistSupplyState();
+    sup.updatedAt = new Date().toISOString();
+    persistSupplyState(null, null, sup);
     refreshAllSupplyViews();
   }
 
@@ -1719,7 +1877,8 @@
     if (!name) return;
     sup.items = sup.items || [];
     sup.items.push({ id: 'ITM-' + Date.now().toString(36).toUpperCase(), code, name, price, stock, active: true });
-    persistSupplyState();
+    sup.updatedAt = new Date().toISOString();
+    persistSupplyState(null, null, sup);
     refreshAllSupplyViews();
   }
 
@@ -1993,7 +2152,8 @@
       sup.authVersion = (Number(sup.authVersion) || 1) + 1;
       sup.credentialsUpdatedAt = new Date().toISOString();
     }
-    persistSupplyState();
+    sup.updatedAt = new Date().toISOString();
+    persistSupplyState(null, null, sup);
     renderAdminSuppliersTab();
     if (typeof showToast === 'function') showToast('تم تحديث بيانات دخول المورد وإلغاء الجلسات القديمة');
   }
@@ -2009,7 +2169,8 @@
     sup.nationalAddress = na;
     sup.taxNumber = tax;
     sup.iban = iban;
-    persistSupplyState();
+    sup.updatedAt = new Date().toISOString();
+    persistSupplyState(null, null, sup);
     refreshAllSupplyViews();
     if (typeof showToast === 'function') showToast('تم حفظ بيانات المورد والعنوان الوطني بنجاح');
   }
@@ -2069,7 +2230,8 @@
     const sup = (state.suppliers || []).find(s => s.id === _pendingLogo.supId);
     if (sup) {
       sup.logo = _pendingLogo.dataUrl;
-      persistSupplyState();
+      sup.updatedAt = new Date().toISOString();
+      persistSupplyState(null, null, sup);
       refreshAllSupplyViews();
       if (typeof showToast === 'function') showToast('تم حفظ شعار المورد المضغوط بنجاح');
     }
@@ -2084,7 +2246,8 @@
     if (!sup) return;
     if (typeof confirm === 'function' && !confirm('هل تريد حذف شعار المورد؟')) return;
     sup.logo = '';
-    persistSupplyState();
+    sup.updatedAt = new Date().toISOString();
+    persistSupplyState(null, null, sup);
     refreshAllSupplyViews();
     if (typeof showToast === 'function') showToast('تم حذف شعار المورد');
   }
@@ -2102,7 +2265,8 @@
     sup.passwordPlain = p;
     sup.authVersion = (Number(sup.authVersion) || 1) + 1;
     sup.credentialsUpdatedAt = new Date().toISOString();
-    persistSupplyState();
+    sup.updatedAt = new Date().toISOString();
+    persistSupplyState(null, null, sup);
     if (typeof showToast === 'function') showToast('تم تغيير كلمة المرور بنجاح');
   }
 
@@ -2279,6 +2443,7 @@
         checkQuerySupplierPortal();
         refreshAllSupplyViews();
       }
+      if (getSupplyFsDb()) attachSupplyFirestoreListeners(getSupplyFsDb());
       setupAutoRenderWatchers();
     }, 350);
   });

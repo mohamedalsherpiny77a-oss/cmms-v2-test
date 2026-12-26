@@ -1485,7 +1485,14 @@ function togglePasswordVisibility(inputId, btnEl) {
                 const localSess = loadPersistentSession();
                 const remoteEpoch = Number((payload.adminAuth && payload.adminAuth.authEpoch) || 1);
                 const sessEpoch = Number((localSess && localSess.authEpoch) || 1);
+                // Preserve supplier module collections managed in dedicated Firestore collections
+                payload.suppliers = Array.isArray(state.suppliers) ? state.suppliers : [];
+                payload.supplierQuotes = Array.isArray(state.supplierQuotes) ? state.supplierQuotes : [];
+                payload.customPartRequests = Array.isArray(state.customPartRequests) ? state.customPartRequests : [];
+                payload.hotelProfiles = (state.hotelProfiles && typeof state.hotelProfiles === 'object') ? state.hotelProfiles : {};
+                payload.supplierCart = Array.isArray(state.supplierCart) ? state.supplierCart : [];
                 state = payload;
+                try { window.state = state; } catch (e) {}
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
                 if (localSess && localSess.role === 'admin' && remoteEpoch > sessEpoch) {
                   isApplyingRemoteState = false;
@@ -1508,6 +1515,20 @@ function togglePasswordVisibility(inputId, btnEl) {
         }, (err) => {
           if (statusEl) statusEl.textContent = 'تنبيه السحابة: تحقق من قواعد Firestore (' + err.code + ')';
         });
+
+        try { window.firestoreDb = firestoreDb; } catch (e) {}
+        try {
+          if (rawConfig && typeof rawConfig === 'string') {
+            localStorage.setItem('alwateen_firebase_config_v1', rawConfig);
+          } else if (rawConfig && typeof rawConfig === 'object') {
+            localStorage.setItem('alwateen_firebase_config_v1', JSON.stringify(rawConfig));
+          }
+        } catch (e) {}
+        try {
+          if (typeof window.onFirestoreReady === 'function') {
+            window.onFirestoreReady(firestoreDb, auth, rawConfig);
+          }
+        } catch (e) { console.warn('onFirestoreReady error:', e); }
       };
 
       if (auth) {
