@@ -2830,6 +2830,23 @@ function togglePasswordVisibility(inputId, btnEl) {
     saveState();
     renderMachineRequests(asset);
     showToast(t('toastReqCompleted'));
+    // فتح صفحة/نموذج تسجيل عمل صيانة منجز مباشرة ليكتب الفني ما تم إنجازه
+    try {
+      const detailsEl = document.getElementById('log-details');
+      const techEl = document.getElementById('log-tech');
+      const formEl = document.getElementById('log-form') || document.getElementById('add-log-box') || (detailsEl && detailsEl.closest('form, .card, section'));
+      if (detailsEl && !detailsEl.value.trim()) {
+        detailsEl.value = `تنفيذ بلاغ رقم (${req.id}): ${req.description || req.title || ''}`.trim();
+      }
+      if (techEl && !techEl.value.trim() && currentRole === 'tech') {
+        techEl.focus();
+      }
+      if (formEl) {
+        formEl.classList.remove('hidden');
+        formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      setTimeout(() => { if (detailsEl) detailsEl.focus(); }, 250);
+    } catch (_) {}
   }
   window.executeRequest = executeRequest;
 

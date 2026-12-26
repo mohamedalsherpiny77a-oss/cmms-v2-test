@@ -1809,6 +1809,9 @@
     portalAddItem,
     login: loginSupplier,
     logout: logoutSupplier,
+    openQuotesTrackerModal,
+    renderQuotesTrackerBody,
+    requestQuoteRevision,
     renderPortal: renderSupplierPortal
   };
 
@@ -1978,8 +1981,8 @@
     const reader = new FileReader();
     reader.onload = function (ev) {
       sup.logo = String(ev.target.result || '');
-      persistSupplyState();
-      refreshAllSupplyViews();
+      try { persistSupplyState(); } catch (_) { try { if (typeof saveState === 'function') saveState(); } catch (__) {} }
+      try { if (typeof refreshAllSupplyViews === 'function') refreshAllSupplyViews(); else renderAdminSuppliersTab(); } catch (_) {}
       if (typeof showToast === 'function') showToast('تم تحديث شعار المورد بنجاح');
     };
     reader.readAsDataURL(file);

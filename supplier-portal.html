@@ -227,22 +227,115 @@
           r.status = 'closed';
           saveState(st); render();
         },
-        printDoc(html) {
-          const w = window.open('', '_blank', 'width=820,height=700');
+        uploadLogo(inputEl) {
+          const file = inputEl && inputEl.files && inputEl.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            sup.logo = String(ev.target.result || '');
+            saveState(st);
+            render();
+            alert('تم تحديث شعار المورد بنجاح');
+          };
+          reader.readAsDataURL(file);
+        },
+        saveProfile() {
+          const na = (document.getElementById('p-sup-national-address')?.value || '').trim();
+          const tax = (document.getElementById('p-sup-tax')?.value || '').trim();
+          const iban = (document.getElementById('p-sup-iban')?.value || '').trim();
+          sup.nationalAddress = na;
+          if (tax) sup.taxNumber = tax;
+          if (iban) sup.iban = iban;
+          saveState(st);
+          render();
+          alert('تم حفظ بيانات المورد والعنوان الوطني بنجاح');
+        },
+        async changeOwnPassword() {
+          const p = (document.getElementById('p-sup-new-pass')?.value || '').trim();
+          if (!p) { alert('أدخل كلمة المرور الجديدة'); return; }
+          sup.passwordHash = await hashPass(p);
+          sup.passwordPlain = p;
+          saveState(st);
+          document.getElementById('p-sup-new-pass').value = '';
+          alert('تم تغيير كلمة المرور بنجاح');
+        },
+        printDoc(html, title) {
+          const w = window.open('', '_blank', 'width=900,height=780');
           if (!w) return;
-          w.document.write('<html dir="rtl" lang="ar"><head><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:8px;text-align:right}</style></head><body>' + html + '<script>window.print();<\/script></body></html>');
+          const css = '@page{size:A4;margin:14mm;}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#111827;margin:0;padding:18px;background:#fff}'
+            + '.q-sheet{border:1px solid #cbd5e1;border-radius:10px;padding:18px}'
+            + '.q-header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1e3a8a;padding-bottom:12px;margin-bottom:14px}'
+            + '.logo-box img{max-height:70px;max-width:160px;object-fit:contain}'
+            + '.logo-placeholder{padding:12px 18px;border:2px dashed #94a3b8;color:#475569;font-weight:700;border-radius:8px}'
+            + '.q-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}'
+            + '.q-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7}'
+            + 'table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}'
+            + 'th{background:#1e3a8a;color:#fff;padding:8px;border:1px solid #1e3a8a;text-align:right}'
+            + 'td{border:1px solid #cbd5e1;padding:8px;text-align:right}'
+            + '.totals{width:320px;margin-right:auto;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}'
+            + '.totals div{display:flex;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:13px}'
+            + '.totals .grand{background:#1e3a8a;color:#fff;font-weight:700;font-size:15px;border-bottom:none}';
+          w.document.write('<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>' + esc(title || 'عرض سعر') + '</title><style>' + css + '</style></head><body>' + html + '<script>window.onload=function(){window.print();};<\/script></body></html>');
           w.document.close();
         },
         printQuote(qId) {
           const q = st.supplierQuotes.find(x => x.id === qId);
           if (!q) return;
-          const rows = (q.items || []).map(i => '<tr><td>' + esc(i.code||'') + '</td><td>' + esc(i.name) + '</td><td>' + (i.qty||1) + '</td><td>' + fmt(i.price) + '</td></tr>').join('');
-          this.printDoc('<h2>طلب عرض سعر ' + esc(q.id) + '</h2><p>الفندق: ' + esc(q.hotelProfile?.hotelName||'') + ' | الضريبي: ' + esc(q.hotelProfile?.taxNumber||'') + '</p><table><thead><tr><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر</th></tr></thead><tbody>' + rows + '</tbody></table><h3>الإجمالي (15% VAT): ' + fmt(q.totalWithVat) + '</h3>');
+          const logoHtml = sup.logo ? '<img src="' + esc(sup.logo) + '" alt="Logo">' : '<div class="logo-placeholder">' + esc(sup.companyName || 'LOGO') + '</div>';
+          let sub = 0;
+          const rows = (q.items || []).map(function (i, idx) {
+            const qty = Number(i.qty) || 1;
+            const pr = Number(i.price) || 0;
+            const line = qty * pr;
+            sub += line;
+            return '<tr><td>' + (idx + 1) + '</td><td>' + esc(i.code || '') + '</td><td>' + esc(i.name || '') + '</td><td>' + qty + '</td><td>' + fmt(pr) + '</td><td>' + fmt(line) + '</td></tr>';
+          }).join('');
+          const vat = Number((sub * VAT_RATE).toFixed(2));
+          const grand = Number((sub + vat).toFixed(2));
+          const html = '<div class="q-sheet">'
+            + '<div class="q-header">'
+              + '<div><h2 style="margin:0;color:#1e3a8a;">عرض سعر / طلب توريد</h2><div style="font-size:13px;color:#475569;margin-top:4px;">رقم المرجع: <strong>' + esc(q.id) + '</strong> • الحالة: ' + esc(stLabel(q.status)) + '</div></div>'
+              + '<div class="logo-box">' + logoHtml + '</div>'
+            + '</div>'
+            + '<div class="q-grid">'
+              + '<div class="q-box"><strong>بيانات المورد:</strong><br>' + esc(sup.companyName || '') + '<br>الرقم الضريبي: ' + esc(sup.taxNumber || '—') + '<br>العنوان الوطني: ' + esc(sup.nationalAddress || '—') + '<br>الآيبان: <span dir="ltr">' + esc(sup.iban || '—') + '</span></div>'
+              + '<div class="q-box"><strong>بيانات العميل (الفندق):</strong><br>' + esc(q.hotelProfile?.hotelName || '—') + '<br>الرقم الضريبي: ' + esc(q.hotelProfile?.taxNumber || '—') + '<br>العنوان الوطني: ' + esc(q.hotelProfile?.nationalAddress || '—') + '</div>'
+            + '</div>'
+            + '<table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody>' + rows + '</tbody></table>'
+            + '<div class="totals">'
+              + '<div><span>الإجمالي قبل الضريبة</span><strong>' + fmt(sub) + '</strong></div>'
+              + '<div><span>ضريبة القيمة المضافة (15%)</span><strong>' + fmt(vat) + '</strong></div>'
+              + '<div class="grand"><span>الإجمالي شامل الضريبة</span><span>' + fmt(grand) + '</span></div>'
+            + '</div>'
+            + '</div>';
+          this.printDoc(html, 'عرض سعر ' + q.id);
         },
         printCustom(rId) {
           const r = st.customPartRequests.find(x => x.id === rId);
           if (!r) return;
-          this.printDoc('<h2>طلب قطعة غير مدرجة ' + esc(r.id) + '</h2><p>الفندق: ' + esc(r.hotelName||'') + ' | القطعة: ' + esc(r.partName) + ' (' + esc(r.partNumber) + ') × ' + (r.qty||1) + '</p><p>الحالة: ' + esc(stLabel(r.status)) + '</p>');
+          const logoHtml = sup.logo ? '<img src="' + esc(sup.logo) + '" alt="Logo">' : '<div class="logo-placeholder">' + esc(sup.companyName || 'LOGO') + '</div>';
+          const qty = Number(r.qty) || 1;
+          const unit = Number(r.quotedPrice) || 0;
+          const sub = qty * unit;
+          const vat = Number((sub * VAT_RATE).toFixed(2));
+          const grand = Number((sub + vat).toFixed(2));
+          const html = '<div class="q-sheet">'
+            + '<div class="q-header">'
+              + '<div><h2 style="margin:0;color:#1e3a8a;">عرض سعر قطعة غير مدرجة</h2><div style="font-size:13px;color:#475569;margin-top:4px;">رقم المرجع: <strong>' + esc(r.id) + '</strong> • الحالة: ' + esc(stLabel(r.status)) + '</div></div>'
+              + '<div class="logo-box">' + logoHtml + '</div>'
+            + '</div>'
+            + '<div class="q-grid">'
+              + '<div class="q-box"><strong>بيانات المورد:</strong><br>' + esc(sup.companyName || '') + '<br>الرقم الضريبي: ' + esc(sup.taxNumber || '—') + '<br>العنوان الوطني: ' + esc(sup.nationalAddress || '—') + '</div>'
+              + '<div class="q-box"><strong>بيانات العميل (الفندق):</strong><br>' + esc(r.hotelName || '—') + '</div>'
+            + '</div>'
+            + '<table><thead><tr><th>اسم القطعة</th><th>رقم القطعة</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody><tr><td>' + esc(r.partName || '') + '</td><td>' + esc(r.partNumber || '') + '</td><td>' + qty + '</td><td>' + fmt(unit) + '</td><td>' + fmt(sub) + '</td></tr></tbody></table>'
+            + '<div class="totals">'
+              + '<div><span>الإجمالي قبل الضريبة</span><strong>' + fmt(sub) + '</strong></div>'
+              + '<div><span>ضريبة القيمة المضافة (15%)</span><strong>' + fmt(vat) + '</strong></div>'
+              + '<div class="grand"><span>الإجمالي شامل الضريبة</span><span>' + fmt(grand) + '</span></div>'
+            + '</div>'
+            + '</div>';
+          this.printDoc(html, 'طلب قطعة ' + r.id);
         }
       };
 
@@ -253,10 +346,28 @@
           '<div class="portal-card">' +
             '<div class="row-flex">' +
               '<div>' +
-                '<h2 style="margin:0;">بوابة المورد: ' + esc(sup.companyName) + '</h2>' +
-                '<div class="muted">الرقم الضريبي: ' + esc(sup.taxNumber || '—') + ' • الآيبان: <span dir="ltr">' + esc(sup.iban || '—') + '</span></div>' +
+                '<div style="display:flex;align-items:center;gap:12px;">' +
+                  (sup.logo ? '<img src="' + esc(sup.logo) + '" style="max-height:52px;max-width:120px;border-radius:8px;background:#fff;padding:3px;" />' : '') +
+                  '<div>' +
+                    '<h2 style="margin:0;">بوابة المورد: ' + esc(sup.companyName) + '</h2>' +
+                    '<div class="muted">الرقم الضريبي: ' + esc(sup.taxNumber || '—') + ' • العنوان الوطني: ' + esc(sup.nationalAddress || '—') + ' • الآيبان: <span dir="ltr">' + esc(sup.iban || '—') + '</span></div>' +
+                  '</div>' +
+                '</div>' +
               '</div>' +
-              '<button class="btn btn-outline" onclick="portalActions.logout()">تسجيل خروج</button>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+                '<label class="btn btn-outline" style="cursor:pointer;">🖼️ تغيير اللوجو <input type="file" accept="image/*" style="display:none;" onchange="portalActions.uploadLogo(this)"></label>' +
+                '<button class="btn btn-outline" onclick="portalActions.logout()">تسجيل خروج</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="form-grid" style="border-top:1px solid rgba(148,163,184,0.18);padding-top:10px;">' +
+              '<input id="p-sup-national-address" placeholder="العنوان الوطني للمورد" value="' + esc(sup.nationalAddress || '') + '" style="min-width:220px;" />' +
+              '<input id="p-sup-tax" placeholder="الرقم الضريبي" value="' + esc(sup.taxNumber || '') + '" />' +
+              '<input id="p-sup-iban" placeholder="الآيبان (IBAN)" value="' + esc(sup.iban || '') + '" dir="ltr" />' +
+              '<button class="btn btn-primary" onclick="portalActions.saveProfile()">💾 حفظ البيانات والعنوان الوطني</button>' +
+              '<input id="p-sup-new-pass" type="password" placeholder="كلمة مرور جديدة" />' +
+              '<button class="btn btn-outline" onclick="portalActions.changeOwnPassword()">🔑 تغيير كلمة السر</button>' +
+            '</div>' +
+            '' +
             '</div>' +
             '<div class="form-grid">' +
               '<input id="p-code" placeholder="كود القطعة" />' +
